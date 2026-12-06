@@ -1,37 +1,27 @@
 import { test, expect } from "@playwright/test"
-import { Page } from "@playwright/test"
+import { login } from "../../fixtures/auth"
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../../fixtures/credenciais"
 
-const BASE_URL = "http://localhost:3000"
-
-// Reutilize isso em todos os specs que precisam de auth
-async function login(page: Page) {
-
-    await page.goto(`${BASE_URL}/login`)
-    await page.getByPlaceholder("consultor@padronizaba.com.br").fill(ADMIN_EMAIL)
-    await page.getByPlaceholder("••••••••").fill(ADMIN_PASSWORD)
-    await page.getByRole("button", { name: /entrar no sistema/i }).click()
-    await page.waitForURL(/.*dashboard/)
-}
+const BASE_URL = "http://localhost:3001"
 
 test.describe("Categorias de Animal", () => {
     test.beforeEach(async ({ page }) => {
-        await login(page)
+        await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
     })
 
     test("deve exibir a listagem de categorias", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`)
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
         await expect(page.locator("table")).toBeVisible()
     })
 
     test("deve abrir modal de nova categoria", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`)
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
         await page.getByRole("button", { name: /nova categoria/i }).click()
         await expect(page.getByRole("heading", { name: "Nova Categoria" })).toBeVisible() // ← heading específico
     })
 
     test("deve criar uma nova categoria", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`)
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
         await page.getByRole("button", { name: /nova categoria/i }).click()
 
         const nomeUnico = `Teste E2E ${Date.now()}`
@@ -42,7 +32,7 @@ test.describe("Categorias de Animal", () => {
     })
 
     test("deve abrir modal de edição ao clicar em editar", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`)
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
 
         // Garante que a tabela e as linhas carregaram
         const tabela = page.locator("table")
