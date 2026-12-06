@@ -91,5 +91,16 @@ export function useListas(usuarioId: string) {
         return () => window.removeEventListener("online", aoReconectar)
     }, [])
 
+    // Rebusca quando a aba volta ao foco — garante dados frescos após troca de usuário
+    useEffect(() => {
+        function aoVoltar() {
+            if (document.visibilityState === "visible") {
+                setTentativa((t) => t + 1)
+            }
+        }
+        document.addEventListener("visibilitychange", aoVoltar)
+        return () => document.removeEventListener("visibilitychange", aoVoltar)
+    }, [])
+
     return { clientes, frigorificos, categorias, status, salvoEm }
 }

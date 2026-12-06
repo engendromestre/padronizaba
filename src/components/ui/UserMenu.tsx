@@ -35,16 +35,15 @@ export function UserMenu({ nome, role }: UserMenuProps) {
     }, [open])
 
     async function handleLogout() {
-        try {
-            await signOut({ redirectTo: "/login" })
-        } finally {
-            localStorage.removeItem("@padroniza:identity")
-        }
+        localStorage.removeItem("@padroniza:identity")
+        // SW v3 não cacheia APIs — não há dados de usuário no Cache Storage para limpar
+        await signOut({ redirectTo: "/login" })
     }
 
     function handleNavigate(href: string) {
         setOpen(false)
         router.push(href)
+        router.refresh() // força revalidação dos Server Components com a sessão atual
     }
 
     return (

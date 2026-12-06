@@ -82,6 +82,9 @@ export default function LoginPage() {
       console.warn("Não foi possível gerar o cache de identidade offline:", cacheError)
     }
 
+    // Invalida cache do servidor para garantir que Server Components
+    // rebusquem dados com o token da nova sessão (evita dados da sessão anterior)
+    router.refresh()
     router.push("/dashboard")
   }
 
