@@ -201,7 +201,11 @@ jobs:
 
       - name: Copy code to VPS
         run: |
-          rsync -av --exclude='.git' --exclude='node_modules' \
+          rsync -av --delete \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='.env' \
+            --exclude='postgres-data/' \
             $GITHUB_WORKSPACE/ /opt/padronizaba/
 
       - name: Build new image
