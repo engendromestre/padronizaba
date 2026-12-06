@@ -55,8 +55,8 @@ test.describe('Fluxo de Ativação de Convite', () => {
   });
 
   test('deve ativar uma conta com sucesso', async ({ page }) => {
-    await page.goto(`/convite/${TEST_TOKEN}`);
-    await page.waitForLoadState('domcontentloaded');
+    await page.goto(`/convite/${TEST_TOKEN}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle');
 
     await expect(page.getByRole('heading', { name: /Ativação de Conta/i })).toBeVisible();
     await expect(page.getByText(TEST_EMAIL)).toBeVisible();
@@ -89,7 +89,7 @@ test.describe('Fluxo de Ativação de Convite', () => {
   });
 
   test('deve retornar 404 para token inválido', async ({ page }) => {
-    const response = await page.goto('/convite/token-inexistente');
+    const response = await page.goto('/convite/token-inexistente', { waitUntil: 'domcontentloaded' });
 
     expect(response?.status()).toBe(404);
   });

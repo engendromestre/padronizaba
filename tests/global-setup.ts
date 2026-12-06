@@ -1,10 +1,11 @@
 import { execSync } from 'child_process'
 import { resolve } from 'path'
 import { config } from 'dotenv'
-import { limparBanco } from './db-helpers'
+import { assertTestDatabase, limparBanco } from './db-helpers'
 
 export default async function globalSetup() {
-    config({ path: resolve(process.cwd(), '.env.test') })
+    config({ path: resolve(process.cwd(), '.env.test'), override: true })
+    assertTestDatabase()
 
     console.log('🧹 Limpando banco de testes...')
     await limparBanco()

@@ -6,7 +6,7 @@ import { signIn } from "next-auth/react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
@@ -41,6 +41,12 @@ export default function LoginPage() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
+  useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+  }, [])
+
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
   })
@@ -53,6 +59,7 @@ export default function LoginPage() {
       email: data.email,
       password: data.password,
       redirect: false,
+      redirectTo: "/dashboard",
     })
 
     if (result?.error) {
@@ -115,7 +122,7 @@ export default function LoginPage() {
           </div>
 
           {/* Formulário */}
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <Input
               label="Endereço de E-mail"
               type="email"
