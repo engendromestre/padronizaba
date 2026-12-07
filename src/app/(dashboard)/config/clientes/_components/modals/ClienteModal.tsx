@@ -1,7 +1,7 @@
 "use client"
 
 import { Input, SelectField, SubmitButton } from "@/components/ui/form"
-import { ClienteForm, clienteSchema } from "@/lib/validacoes/cliente"
+import { ClienteForm, ClienteFormInput, clienteSchema } from "@/lib/validacoes/cliente"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { RefreshCw, Trash2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -231,7 +231,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
         handleSubmit,
         formState: { errors, isSubmitting },
         reset,
-    } = useForm<ClienteForm>({
+    } = useForm<ClienteFormInput, unknown, ClienteForm>({
         resolver: zodResolver(clienteSchema),
         defaultValues: {
             nomeProdutor: cliente?.nomeProdutor ?? "",

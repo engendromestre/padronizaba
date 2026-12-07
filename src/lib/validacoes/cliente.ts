@@ -16,4 +16,5 @@ export const clienteSchema = z.object({
     .default(""),
 })
 
-export type ClienteForm = z.infer<typeof clienteSchema>
+export type ClienteFormInput = z.input<typeof clienteSchema>
+export type ClienteForm = z.output<typeof clienteSchema>
