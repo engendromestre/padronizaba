@@ -33,7 +33,7 @@ export async function PUT(
     const { id } = await params
     // Adicionado empresaId ao payload recebido do modal
     const { nomeProdutor, empresaId, documento, ativo } = await req.json()
-    const documentoLimpo = documento?.replace(/[^\d]/g, "")
+    const documentoLimpo = documento?.replace(/[^\d]/g, "") || null
 
     if (!nomeProdutor?.trim()) {
         return NextResponse.json({ error: "Nome do produtor é obrigatório." }, { status: 400 })
