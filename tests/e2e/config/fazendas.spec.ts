@@ -10,18 +10,18 @@ test.describe("Fazendas", () => {
     })
 
     test("deve exibir a listagem de fazendas", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "networkidle" })
         await expect(page.locator("table")).toBeVisible()
     })
 
     test("deve abrir modal de nova fazenda", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "networkidle" })
         await page.getByRole("button", { name: /nova fazenda/i }).click()
         await expect(page.getByRole("heading", { name: "Nova Fazenda" })).toBeVisible()
     })
 
     test("deve criar uma nova fazenda", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "networkidle" })
         await page.getByRole("button", { name: /nova fazenda/i }).click()
 
         const nomeUnico = `Fazenda E2E ${Date.now()}`

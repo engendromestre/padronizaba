@@ -10,18 +10,18 @@ test.describe("Categorias de Animal", () => {
     })
 
     test("deve exibir a listagem de categorias", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "networkidle" })
         await expect(page.locator("table")).toBeVisible()
     })
 
     test("deve abrir modal de nova categoria", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "networkidle" })
         await page.getByRole("button", { name: /nova categoria/i }).click()
         await expect(page.getByRole("heading", { name: "Nova Categoria" })).toBeVisible() // ← heading específico
     })
 
     test("deve criar uma nova categoria", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "networkidle" })
         await page.getByRole("button", { name: /nova categoria/i }).click()
 
         const nomeUnico = `Teste E2E ${Date.now()}`
@@ -32,7 +32,7 @@ test.describe("Categorias de Animal", () => {
     })
 
     test("deve abrir modal de edição ao clicar em editar", async ({ page }) => {
-        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "domcontentloaded" })
+        await page.goto(`${BASE_URL}/config/categorias`, { waitUntil: "networkidle" })
 
         // Garante que a tabela e as linhas carregaram
         const tabela = page.locator("table")

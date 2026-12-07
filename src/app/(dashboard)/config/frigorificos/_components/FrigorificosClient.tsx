@@ -14,12 +14,17 @@ import { EditFrigorificoModal } from "./modals/EditFrigorificoModal"
 
 interface FrigorifocosClientProps {
     initialData: FrigorificoItem[]
+    initialHasMore: boolean
 }
 
-export function FrigorifocosClient({ initialData }: FrigorifocosClientProps) {
+const TAMANHO_PAGINA = 20
+
+export function FrigorifocosClient({ initialData, initialHasMore }: FrigorifocosClientProps) {
     const router = useRouter()
     const { toasts, addToast } = useToast()
     const [frigorificos, setFrigorificos] = useState<FrigorificoItem[]>(initialData)
+    const [hasMore, setHasMore] = useState(initialHasMore)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
 
     const [editModal, setEditModal] = useState<{
         isOpen: boolean
@@ -43,6 +48,32 @@ export function FrigorifocosClient({ initialData }: FrigorifocosClientProps) {
     const handleDelete = useCallback((frigorifico: FrigorificoItem) => {
         setConfirmDelete({ isOpen: true, frigorifico, isLoading: false })
     }, [])
+
+    const carregarMais = useCallback(async () => {
+        setIsLoadingMore(true)
+        try {
+            const offset = frigorificos.length
+            const res = await fetch(`/api/frigorificos?limit=${TAMANHO_PAGINA}&offset=${offset}`)
+            const json = await res.json()
+
+            if (!res.ok) {
+                addToast("error", json.error ?? "Erro ao carregar frigoríficos.")
+                return
+            }
+
+            if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+                addToast("error", "Resposta inesperada ao carregar frigoríficos.")
+                return
+            }
+
+            setFrigorificos((prev) => [...prev, ...json.data])
+            setHasMore(json.hasMore)
+        } catch {
+            addToast("error", "Erro de conexão ao carregar frigoríficos.")
+        } finally {
+            setIsLoadingMore(false)
+        }
+    }, [frigorificos.length, addToast])
 
     const handleSalvo = useCallback((frigorifico: FrigorificoItem) => {
         setFrigorificos((prev) => {
@@ -106,6 +137,9 @@ export function FrigorifocosClient({ initialData }: FrigorifocosClientProps) {
                     data={frigorificos}
                     searchPlaceholder="Buscar frigorífico..."
                     headerActions={headerActions}
+                    hasMore={hasMore}
+                    onLoadMore={carregarMais}
+                    isLoadingMore={isLoadingMore}
                 />
             </div>
 

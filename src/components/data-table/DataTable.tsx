@@ -155,17 +155,17 @@ export function DataTable<TData>({
                             table={table}
                             onRowClick={onRowClick}
                         />
-                        {hasMore && (
-                            <button
-                                onClick={onLoadMore}
-                                disabled={isLoadingMore}
-                                className="w-full mt-3 py-3 border-2 border-gray-300 text-gray-500 text-center rounded-xl text-sm font-bold bg-white active:scale-95 transition-all"
-                            >
-                                {isLoadingMore ? "Carregando..." : "Carregar mais resultados"}
-                            </button>
-                        )}
                     </div>
                 </>
+            )}
+            {hasMore && (
+                <button
+                    onClick={onLoadMore}
+                    disabled={isLoadingMore}
+                    className="w-full mt-3 py-3 border-2 border-gray-300 text-gray-500 text-center rounded-xl text-sm font-bold bg-white active:scale-95 transition-all disabled:opacity-50"
+                >
+                    {isLoadingMore ? "Carregando..." : "Carregar mais resultados"}
+                </button>
             )}
         </div>
     );
