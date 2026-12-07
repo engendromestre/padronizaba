@@ -65,7 +65,7 @@ export function EditCategoriaModal({ categoria, onClose, onSalvo, addToast }: Ed
                 </div>
 
                 <Input
-                    label="Nome da Categoria"
+                    label="Padrão Racial"
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Ex: Nelore, Angus, Cruzamento..."
