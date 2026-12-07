@@ -15,10 +15,20 @@ export async function GET() {
     },
     include: {
       fazendas: { where: { deletedAt: null } },
-      grupos: { where: { ativo: true, deletedAt: null } },
+      grupos: {
+        where: { grupo: { ativo: true, deletedAt: null } },
+        include: {
+          grupo: {
+            select: { id: true, nomeGrupo: true, groupIdWhatsapp: true },
+          },
+        },
+      },
     },
     orderBy: { nomeProdutor: "asc" },
   })
 
-  return NextResponse.json(clientes)
+  return NextResponse.json(clientes.map(({ grupos, ...cliente }) => ({
+    ...cliente,
+    grupos: grupos.map(({ grupo }) => grupo),
+  })))
 }

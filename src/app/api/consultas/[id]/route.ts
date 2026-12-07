@@ -25,7 +25,10 @@ export async function GET(
             include: {
                 cliente: {
                     include: {
-                        grupos: { where: { ativo: true } },
+                        grupos: {
+                            where: { grupo: { ativo: true, deletedAt: null } },
+                            include: { grupo: true },
+                        },
                     },
                 },
                 fazenda: {
@@ -49,7 +52,13 @@ export async function GET(
             return NextResponse.json({ error: "Consulta não encontrada" }, { status: 404 })
         }
 
-        return NextResponse.json(consulta)
+        return NextResponse.json({
+            ...consulta,
+            cliente: {
+                ...consulta.cliente,
+                grupos: consulta.cliente.grupos.map(({ grupo }) => grupo),
+            },
+        })
     } catch (error) {
         console.error("Erro ao buscar consulta detalhada:", error)
         return NextResponse.json({ error: "Erro interno no servidor" }, { status: 500 })

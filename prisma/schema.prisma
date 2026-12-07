@@ -92,10 +92,10 @@ model Cliente {
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
 
-  empresa   Empresa         @relation(fields: [empresaId], references: [id])
+  empresa   Empresa        @relation(fields: [empresaId], references: [id])
   fazendas  Fazenda[]
-  grupos    GrupoWhatsapp[]
-  consultas Consulta[]      @relation("ConsultaDono")
+  grupos    ClienteGrupo[]
+  consultas Consulta[]     @relation("ConsultaDono")
   usuarios  User[]
 
   parceriasComoParceiro ConsultaParceiro[] @relation("ClienteParceiro")
@@ -123,19 +123,41 @@ model Fazenda {
 }
 
 model GrupoWhatsapp {
-  id              String    @id @default(cuid())
-  clienteId       String
-  groupIdWhatsapp String    @unique
-  nomeGrupo       String
-  ativo           Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  deletedAt       DateTime?
+  id                 String    @id @default(cuid())
+  groupIdWhatsapp    String    @unique
+  nomeGrupo          String
+  estado             String?
+  responsavel        String?
+  cobranca           String?   @db.Text
+  precoKgCab         Float?
+  taxaMinima         Float?
+  cpfCnpjResponsavel String?
+  dadosNf            String?   @db.Text
+  condPagto          String?   @db.Text
+  ativo              Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
 
-  cliente   Cliente    @relation(fields: [clienteId], references: [id])
-  consultas Consulta[] @relation("ConsultaGrupos")
+  clientes  ClienteGrupo[]
+  consultas Consulta[]     @relation("ConsultaGrupos")
 
   @@map("grupos_whatsapp")
+}
+
+model ClienteGrupo {
+  id                       String   @id @default(cuid())
+  clienteId                String
+  grupoId                  String
+  isentoComplementoTaxaMin Boolean  @default(false)
+  createdAt                DateTime @default(now())
+
+  cliente Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  grupo   GrupoWhatsapp @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@unique([clienteId, grupoId])
+  @@index([grupoId])
+  @@map("cliente_grupos")
 }
 
 model EvolutionGrupoCache {

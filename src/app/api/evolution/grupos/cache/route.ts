@@ -13,13 +13,14 @@ export async function GET() {
         orderBy: { nomeGrupo: "asc" },
     })
 
-    const vinculos = await prisma.grupoWhatsapp.findMany({
-        where: { deletedAt: null },
-        select: { groupIdWhatsapp: true },
+    const vinculos = await prisma.clienteGrupo.findMany({
+        where: { grupo: { deletedAt: null } },
+        select: { grupo: { select: { groupIdWhatsapp: true } } },
     })
     const contagemVinculos = new Map<string, number>()
     vinculos.forEach((v) => {
-        contagemVinculos.set(v.groupIdWhatsapp, (contagemVinculos.get(v.groupIdWhatsapp) ?? 0) + 1)
+        const groupIdWhatsapp = v.grupo.groupIdWhatsapp
+        contagemVinculos.set(groupIdWhatsapp, (contagemVinculos.get(groupIdWhatsapp) ?? 0) + 1)
     })
 
     const gruposComContagem = grupos.map((g) => ({

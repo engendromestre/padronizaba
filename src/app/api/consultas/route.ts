@@ -76,7 +76,11 @@ export async function POST(req: Request) {
     // Calcula os grupos a notificar: dono + todos os parceiros
     const clienteIds = [data.clienteId, ...parceiroIds];
     const gruposParaNotificar = await prisma.grupoWhatsapp.findMany({
-      where: { clienteId: { in: clienteIds }, ativo: true },
+      where: {
+        clientes: { some: { clienteId: { in: clienteIds } } },
+        ativo: true,
+        deletedAt: null,
+      },
       select: { id: true },
     });
 

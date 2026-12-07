@@ -29,10 +29,13 @@ export async function DELETE(
     const { erro, session } = await verificarPermissao()
     if (erro) return erro
 
-    const { id: clienteId, grupoId } = await params
+    const { id: clienteId, grupoId: vinculoId } = await params
 
-    const grupo = await prisma.grupoWhatsapp.findUnique({ where: { id: grupoId } })
-    if (!grupo || grupo.deletedAt || grupo.clienteId !== clienteId) {
+    const vinculo = await prisma.clienteGrupo.findFirst({
+        where: { id: vinculoId, clienteId },
+        include: { grupo: true },
+    })
+    if (!vinculo || vinculo.grupo.deletedAt) {
         return NextResponse.json({ error: "Grupo não encontrado para este cliente." }, { status: 404 })
     }
 
@@ -44,21 +47,21 @@ export async function DELETE(
     try {
         const ip = await getIp()
 
-        // Transação: se a auditoria falhar, o soft delete é revertido junto — evita estado inconsistente
         await prisma.$transaction(async (tx) => {
-            await tx.grupoWhatsapp.update({
-                where: { id: grupoId },
-                data: { deletedAt: new Date(), ativo: false },
-            })
+            await tx.clienteGrupo.delete({ where: { id: vinculoId } })
 
             await tx.auditoriaLog.create({
                 data: {
                     usuarioId: session!.user.id,
-                    tabelaAfetada: "grupos_whatsapp",
-                    registroId: grupoId,
+                    tabelaAfetada: "cliente_grupos",
+                    registroId: vinculoId,
                     acao: "DELETE",
-                    dadosAntes: { groupIdWhatsapp: grupo.groupIdWhatsapp, nomeGrupo: grupo.nomeGrupo },
-                    dadosDepois: { deletedAt: new Date(), ativo: false },
+                    dadosAntes: {
+                        clienteId,
+                        grupoId: vinculo.grupoId,
+                        groupIdWhatsapp: vinculo.grupo.groupIdWhatsapp,
+                        isentoComplementoTaxaMin: vinculo.isentoComplementoTaxaMin,
+                    },
                     ipOrigem: ip,
                 },
             })

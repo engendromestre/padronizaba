@@ -120,12 +120,20 @@ async function main() {
     for (const g of c.grupos) {
       await prisma.grupoWhatsapp.upsert({
         where: { groupIdWhatsapp: g.hash },
-        update: {},
+        update: { nomeGrupo: g.nomeGrupo },
         create: {
-          clienteId: cliente.id,
           groupIdWhatsapp: g.hash,
           nomeGrupo: g.nomeGrupo,
         },
+      })
+      const grupo = await prisma.grupoWhatsapp.findUniqueOrThrow({
+        where: { groupIdWhatsapp: g.hash },
+        select: { id: true },
+      })
+      await prisma.clienteGrupo.upsert({
+        where: { clienteId_grupoId: { clienteId: cliente.id, grupoId: grupo.id } },
+        update: {},
+        create: { clienteId: cliente.id, grupoId: grupo.id },
       })
     }
   }

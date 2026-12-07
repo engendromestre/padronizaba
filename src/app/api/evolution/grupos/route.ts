@@ -14,20 +14,28 @@ export async function GET() {
       where: { visivelParaVinculo: true }, // só os curados aparecem no select do ClienteModal
       orderBy: { nomeGrupo: "asc" },
     }),
-    prisma.grupoWhatsapp.findMany({
-      where: { deletedAt: null },
-      select: { groupIdWhatsapp: true, cliente: { select: { nomeProdutor: true } } },
+    prisma.clienteGrupo.findMany({
+      where: { grupo: { deletedAt: null } },
+      select: {
+        grupo: { select: { groupIdWhatsapp: true } },
+        cliente: { select: { nomeProdutor: true } },
+      },
     }),
   ]);
 
-  const mapaVinculados = new Map(vinculados.map((v) => [v.groupIdWhatsapp, v]));
+  const mapaVinculados = new Map<string, string[]>();
+  for (const vinculo of vinculados) {
+    const nomes = mapaVinculados.get(vinculo.grupo.groupIdWhatsapp) ?? [];
+    nomes.push(vinculo.cliente.nomeProdutor);
+    mapaVinculados.set(vinculo.grupo.groupIdWhatsapp, nomes);
+  }
 
   const gruposFormatados = gruposCache.map((g) => {
     const vinculo = mapaVinculados.get(g.groupIdWhatsapp);
     return {
       groupIdWhatsapp: g.groupIdWhatsapp,
       nomeGrupo: g.nomeGrupo,
-      vinculadoA: vinculo?.cliente.nomeProdutor ?? null,
+      vinculadoA: vinculo?.join(", ") ?? null,
     };
   });
 
