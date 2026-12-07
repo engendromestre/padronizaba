@@ -18,7 +18,7 @@ type FazendaModalForm = z.infer<typeof fazendaModalSchema>
 export interface ClienteOption {
     id: string
     nomeProdutor: string
-    documento: string
+    documento: string | null
     empresa?: { nome: string }
 }
 

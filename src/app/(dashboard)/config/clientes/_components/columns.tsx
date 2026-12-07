@@ -6,7 +6,7 @@ import { ColumnDef } from "@tanstack/react-table"
 export interface ClienteItem {
     id: string
     nomeProdutor: string
-    documento: string
+    documento: string | null
     ativo: boolean
     empresaId: string
     createdAt: Date | string

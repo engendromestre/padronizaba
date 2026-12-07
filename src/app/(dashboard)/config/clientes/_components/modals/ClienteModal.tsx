@@ -254,10 +254,13 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
             const url = isEditing ? `/api/clientes/${cliente.id}` : "/api/clientes"
             const method = isEditing ? "PUT" : "POST"
 
+            // Limpa máscara e converte vazio para null antes de enviar
+            const documentoLimpo = data.documento?.replace(/[^\d]/g, "") || null
+
             const res = await fetch(url, {
                 method,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
+                body: JSON.stringify({ ...data, documento: documentoLimpo }),
             })
 
             const json = await res.json()
@@ -308,7 +311,6 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                         registration={register("documento")}
                         error={errors.documento}
                         placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                        required
                     />
 
                     <Input
