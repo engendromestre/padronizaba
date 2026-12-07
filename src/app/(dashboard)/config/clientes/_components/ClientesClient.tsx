@@ -18,9 +18,10 @@ interface ClientesClientProps {
     initialClientes: ClienteItem[]
     empresas: Empresa[]
     isSuperAdmin: boolean
+    isAdmin: boolean
 }
 
-export function ClientesClient({ initialClientes, empresas, isSuperAdmin }: ClientesClientProps) {
+export function ClientesClient({ initialClientes, empresas, isSuperAdmin, isAdmin }: ClientesClientProps) {
     const router = useRouter()
     const { toasts, addToast } = useToast()
 
@@ -72,12 +73,14 @@ export function ClientesClient({ initialClientes, empresas, isSuperAdmin }: Clie
         createColumns({
             onEdit: handleEdit,
             onDelete: handleDelete,
-            canEdit: isSuperAdmin,
+            canEdit: isSuperAdmin || isAdmin,
         }),
-        [handleEdit, handleDelete, isSuperAdmin]
+        [handleEdit, handleDelete, isSuperAdmin, isAdmin]
     )
 
-    const headerActions = isSuperAdmin ? (
+    const podeGerenciar = isSuperAdmin || isAdmin
+
+    const headerActions = podeGerenciar ? (
         <button
             onClick={() => { setClienteSelecionado(null); setModalOpen(true) }}
             className="flex items-center gap-2 px-5 py-3 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-700 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
