@@ -1,9 +1,11 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
-import { FrigorifocosClient } from "./_components/FrigorifocosClient"
+import { FrigorifocosClient } from "./_components/FrigorificosClient"
 
 export const dynamic = "force-dynamic"
+
+const TAMANHO_PAGINA = 20
 
 export default async function FrigorifocosPage() {
     const session = await auth()
@@ -15,7 +17,8 @@ export default async function FrigorifocosPage() {
 
     const frigorificos = await prisma.frigorifico.findMany({
         where: { deletedAt: null },
-        orderBy: { nome: "asc" },
+        orderBy: [{ nome: "asc" }, { id: "asc" }],
+        take: TAMANHO_PAGINA + 1,
         select: {
             id: true,
             nome: true,
@@ -32,10 +35,15 @@ export default async function FrigorifocosPage() {
         },
     })
 
-    const initialData = frigorificos.map((f) => ({
+    const initialData = frigorificos.slice(0, TAMANHO_PAGINA).map((f) => ({
         ...f,
         createdAt: f.createdAt.toISOString(),
     }))
 
-    return <FrigorifocosClient initialData={initialData} />
+    return (
+        <FrigorifocosClient
+            initialData={initialData}
+            initialHasMore={frigorificos.length > TAMANHO_PAGINA}
+        />
+    )
 }

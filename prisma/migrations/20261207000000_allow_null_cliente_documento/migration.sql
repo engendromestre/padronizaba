@@ -1,0 +1,1 @@
+ALTER TABLE "clientes" ALTER COLUMN "documento" DROP NOT NULL;
