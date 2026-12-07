@@ -73,7 +73,26 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
   }
 
   // Descobre os dados completos de TODOS os grupos que estão selecionados no momento
-  const todosOsGruposDoSistema = clientes.flatMap(c => c.grupos.map(g => ({ ...g, dono: c.nomeProdutor })))
+  const gruposPorId = new Map<string, {
+    id: string
+    nomeGrupo: string
+    groupIdWhatsapp: string
+    donos: string[]
+  }>()
+  for (const cliente of clientes) {
+    for (const grupo of cliente.grupos) {
+      const existente = gruposPorId.get(grupo.id)
+      if (existente) {
+        existente.donos.push(cliente.nomeProdutor)
+      } else {
+        gruposPorId.set(grupo.id, {
+          ...grupo,
+          donos: [cliente.nomeProdutor],
+        })
+      }
+    }
+  }
+  const todosOsGruposDoSistema = [...gruposPorId.values()]
   const cardsParaExibir = todosOsGruposDoSistema.filter(g => gruposSelecionados.includes(g.id))
 
   // Lista de opções para o Dropdown de Parceria (Grupos do sistema que AINDA NÃO foram selecionados)
@@ -120,7 +139,9 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
               >
                 <div className="flex flex-col">
                   <span className="text-sm font-bold text-slate-900">{grupo.nomeGrupo}</span>
-                  <span className="text-xs font-medium text-slate-600">Produtor: {grupo.dono}</span>
+                  <span className="text-xs font-medium text-slate-600">
+                    Produtor{grupo.donos.length > 1 ? "es" : ""}: {grupo.donos.join(", ")}
+                  </span>
                 </div>
 
                 {/* Botão de excluir o card da visualização (Fat finger friendly) */}
@@ -143,7 +164,7 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
               placeholder="+ Incluir grupo de parceria para disparo"
               options={gruposDisponiveisParaAdicionar.map(g => ({
                 value: g.id,
-                label: `${g.nomeGrupo} (Produtor: ${g.dono})`
+                label: `${g.nomeGrupo} (Produtor${g.donos.length > 1 ? "es" : ""}: ${g.donos.join(", ")})`
               }))}
               className="border-dashed border-primary/40 bg-primary/5 text-primary"
             />

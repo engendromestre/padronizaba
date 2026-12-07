@@ -25,8 +25,8 @@ export async function PATCH(
     }
 
     if (!visivel) {
-        const totalVinculos = await prisma.grupoWhatsapp.count({
-            where: { groupIdWhatsapp: grupoCache.groupIdWhatsapp, deletedAt: null },
+        const totalVinculos = await prisma.clienteGrupo.count({
+            where: { grupo: { groupIdWhatsapp: grupoCache.groupIdWhatsapp, deletedAt: null } },
         })
         if (totalVinculos > 0) {
             return NextResponse.json(

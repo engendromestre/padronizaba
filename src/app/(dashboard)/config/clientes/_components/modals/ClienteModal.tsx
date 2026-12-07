@@ -134,13 +134,10 @@ function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
         }
     }
 
-    const idsJaVinculadosGlobalmente = new Set(
-        gruposDisponiveis.filter((g) => g.vinculadoA).map((g) => g.groupIdWhatsapp)
-    )
     const idsJaVinculadosAoCliente = new Set(gruposVinculados.map((g) => g.groupIdWhatsapp))
 
     const opcoesParaAdicionar = gruposDisponiveis.filter(
-        (g) => !idsJaVinculadosGlobalmente.has(g.groupIdWhatsapp) && !idsJaVinculadosAoCliente.has(g.groupIdWhatsapp)
+        (g) => !idsJaVinculadosAoCliente.has(g.groupIdWhatsapp)
     )
 
     return (
