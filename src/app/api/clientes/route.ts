@@ -44,12 +44,8 @@ export async function POST(req: Request) {
 
     const { nomeProdutor, empresaId, documento } = await req.json()
 
-    // Limpa o documento enviado
-    const documentoLimpo = documento?.replace(/[^\d]/g, "")
-
-    if (!documentoLimpo) {
-        return NextResponse.json({ error: "O documento (CPF/CNPJ) é obrigatório." }, { status: 400 })
-    }
+    // Limpa o documento enviado (opcional)
+    const documentoLimpo = documento?.replace(/[^\d]/g, "") || null
 
     if (!nomeProdutor?.trim()) {
         return NextResponse.json({ error: "Nome do produtor é obrigatório." }, { status: 400 })
@@ -64,27 +60,29 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Empresa não encontrada." }, { status: 400 })
     }
 
-    // Validação: Verifica se o cliente já existe na empresa (e não está deletado)
-    const clienteDuplicado = await prisma.cliente.findFirst({
-        where: {
-            documento: documentoLimpo,
-            empresaId: empresaIdFinal,
-            deletedAt: null // Garante que se foi deletado(soft delete), pode cadastrar de novo
-        }
-    })
+    // Validação de duplicata só se documento foi informado
+    if (documentoLimpo) {
+        const clienteDuplicado = await prisma.cliente.findFirst({
+            where: {
+                documento: documentoLimpo,
+                empresaId: empresaIdFinal,
+                deletedAt: null,
+            }
+        })
 
-    if (clienteDuplicado) {
-        return NextResponse.json(
-            { error: "Já existe um cliente cadastrado com este CPF/CNPJ nesta empresa." },
-            { status: 409 } // 409 Conflict
-        )
+        if (clienteDuplicado) {
+            return NextResponse.json(
+                { error: "Já existe um cliente cadastrado com este CPF/CNPJ nesta empresa." },
+                { status: 409 }
+            )
+        }
     }
 
     const cliente = await prisma.cliente.create({
         data: {
             nomeProdutor: nomeProdutor.trim(),
             empresaId: empresaIdFinal,
-            documento: documentoLimpo
+            documento: documentoLimpo,
         },
         include: {
             empresa: { select: { nome: true } },

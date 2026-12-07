@@ -6,11 +6,15 @@ export const clienteSchema = z.object({
   empresaId: z.string().min(1, "Selecione uma empresa"),
   documento: z
     .string()
-    .min(1, "Documento é obrigatório")
-    .transform((val) => val.replace(/[^\d]/g, ""))
-    .refine((val) => val.length === 11 || val.length === 14, {
-        message: "O documento deve ser um CPF válido ou CNPJ completo.",
-    }),
+    .refine((val) => {
+        const digits = val.replace(/[^\d]/g, "")
+        return digits === "" || digits.length === 11 || digits.length === 14
+    }, {
+        message: "O documento deve ser um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
+    })
+    .optional()
+    .default(""),
 })
 
-export type ClienteForm = z.infer<typeof clienteSchema>
+export type ClienteFormInput = z.input<typeof clienteSchema>
+export type ClienteForm = z.output<typeof clienteSchema>

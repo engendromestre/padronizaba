@@ -15,6 +15,7 @@ export default async function ClientesPage() {
     }
 
     const isSuperAdmin = session.user.role === "SUPER_ADMIN"
+    const isAdmin = session.user.role === "ADMIN"
 
     const where = isSuperAdmin
         ? { deletedAt: null }
@@ -53,6 +54,7 @@ export default async function ClientesPage() {
             initialClientes={clientesSerializados}
             empresas={empresas}
             isSuperAdmin={isSuperAdmin}
+            isAdmin={isAdmin}
         />
     )
 }
