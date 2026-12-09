@@ -1,13 +1,15 @@
 "use client"
 
 import { Input, SelectField, SubmitButton } from "@/components/ui/form"
-import { ClienteForm, ClienteFormInput, clienteSchema } from "@/lib/validacoes/cliente"
+import { ClienteForm, ClienteFormInput, clienteSchema, normalizarDocumentoCliente } from "@/lib/validacoes/cliente"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { RefreshCw, Trash2, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { Building2, Plus, RefreshCw, Trash2, X } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { ClienteItem } from "../columns"
 import { MaskedField } from "@/components/ui/form/MaskedInput"
+import { FazendaItem } from "@/app/(dashboard)/config/fazendas/_components/columns"
+import { ClienteOption, FazendaModal } from "@/app/(dashboard)/config/fazendas/_components/modals/FazendaModal"
 
 interface Empresa {
     id: string
@@ -33,7 +35,7 @@ interface GrupoVinculado {
     groupIdWhatsapp: string
 }
 
-function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
+export function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
     const [gruposVinculados, setGruposVinculados] = useState<GrupoVinculado[]>([])
     const [gruposDisponiveis, setGruposDisponiveis] = useState<GrupoDisponivel[]>([])
     const [carregandoInicial, setCarregandoInicial] = useState(true)
@@ -219,9 +221,20 @@ function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
     )
 }
 
+interface EstadoOption {
+    id: string
+    nome: string
+    uf: string
+}
+
 export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteModalProps) {
     const isEditing = !!cliente
     const [apiError, setApiError] = useState<string | null>(null)
+    const [etapa, setEtapa] = useState<"dados" | "vinculos">("dados")
+    const [clienteCriado, setClienteCriado] = useState<ClienteItem | null>(null)
+    const [fazendas, setFazendas] = useState<FazendaItem[]>([])
+    const [estados, setEstados] = useState<EstadoOption[]>([])
+    const [fazendaModalAberta, setFazendaModalAberta] = useState(false)
 
     const {
         register,
@@ -245,14 +258,30 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
         })
     }, [cliente, reset])
 
+    const carregarVinculos = useCallback(async (clienteId: string) => {
+        const [resFazendas, resEstados] = await Promise.all([
+            fetch("/api/fazendas"),
+            fetch("/api/estados"),
+        ])
+
+        if (resFazendas.ok) {
+            const dados = await resFazendas.json()
+            setFazendas(Array.isArray(dados) ? dados.filter((fazenda: FazendaItem) => fazenda.clienteId === clienteId) : [])
+        }
+
+        if (resEstados.ok) {
+            const dados = await resEstados.json()
+            setEstados(Array.isArray(dados) ? dados : [])
+        }
+    }, [])
+
     async function onSubmit(data: ClienteForm) {
         setApiError(null)
         try {
             const url = isEditing ? `/api/clientes/${cliente.id}` : "/api/clientes"
             const method = isEditing ? "PUT" : "POST"
 
-            // Limpa máscara e converte vazio para null antes de enviar
-            const documentoLimpo = data.documento?.replace(/[^\d]/g, "") || null
+            const documentoLimpo = normalizarDocumentoCliente(data.documento)
 
             const res = await fetch(url, {
                 method,
@@ -267,8 +296,17 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                 return
             }
 
+            if (isEditing) {
+                onSuccess()
+                onClose()
+                return
+            }
+
+            setClienteCriado(json as ClienteItem)
+            setEtapa("vinculos")
+            setApiError(null)
+            await carregarVinculos(json.id)
             onSuccess()
-            onClose()
         } catch {
             setApiError("Erro de conexão. Tente novamente.")
         }
@@ -279,82 +317,162 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
         label: `${e.nome}`,
     }))
 
+    const emEtapaVinculos = !isEditing && etapa === "vinculos" && clienteCriado
+
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl space-y-4">
-                {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-border">
-                    <div>
-                        <h2 className="text-sm font-bold text-foreground">
-                            {isEditing ? "Editar Cliente" : "Novo Cliente"}
-                        </h2>
-                        <p className="text-xs text-muted mt-0.5">
-                            {isEditing ? "Atualize os dados do cliente." : "Preencha os dados para cadastrar."}
-                        </p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="p-1.5 rounded-xl text-muted hover:text-foreground hover:bg-muted/10 transition-all cursor-pointer"
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
-
-                {/* Form */}
-                <form onSubmit={handleSubmit(onSubmit)} className="p-5 space-y-4">
-                    <MaskedField
-                        mask="cpf-cnpj"
-                        label="CPF / CNPJ do Produtor"
-                        registration={register("documento")}
-                        error={errors.documento}
-                        placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                    />
-
-                    <Input
-                        label="Nome do Cliente"
-                        registration={register("nomeProdutor")}
-                        error={errors.nomeProdutor}
-                        placeholder="Ex: José da Silva"
-                        required
-                    />
-
-                    <SelectField
-                        label="Empresa" // 💡 Corrigido de "Estado" para "Empresa"
-                        registration={register("empresaId")}
-                        error={errors.empresaId}
-                        options={empresasOptions}
-                        placeholder="Selecione a empresa deste Cliente"
-                        required
-                    />
-
-                    {isEditing && cliente && (
-                        <GruposWhatsappSection clienteId={cliente.id} />
-                    )}
-
-                    {apiError && (
-                        <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl">
-                            <p className="text-xs font-bold text-primary">⚠️ {apiError}</p>
+        <>
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b border-border p-5">
+                        <div>
+                            <h2 className="text-sm font-bold text-foreground">
+                                {isEditing ? "Editar Cliente" : emEtapaVinculos ? "Vínculos do cliente" : "Novo Cliente"}
+                            </h2>
+                            <p className="mt-0.5 text-xs text-muted">
+                                {isEditing
+                                    ? "Atualize os dados do cliente."
+                                    : emEtapaVinculos
+                                        ? "Cadastro concluído. Os vínculos são opcionais."
+                                        : "Preencha os dados para cadastrar."}
+                            </p>
                         </div>
-                    )}
-
-                    <div className="flex gap-3 pt-2">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 py-3 border border-border rounded-2xl text-sm font-semibold text-muted hover:bg-muted/5 transition-all cursor-pointer"
+                            aria-label="Fechar"
+                            className="cursor-pointer rounded-xl p-1.5 text-muted transition-all hover:bg-muted/10 hover:text-foreground"
                         >
-                            Cancelar
+                            <X size={16} />
                         </button>
-                        <div className="flex-1">
-                            <SubmitButton
-                                label={isEditing ? "Salvar alterações" : "Cadastrar cliente"}
-                                loadingLabel="Salvando..."
-                                loading={isSubmitting}
-                            />
-                        </div>
                     </div>
-                </form>
+
+                    {!isEditing && (
+                        <div className="flex items-center gap-2 px-5 pt-4 text-[11px] font-bold uppercase tracking-wide">
+                            <span className={emEtapaVinculos ? "text-muted" : "text-primary"}>1. Dados</span>
+                            <span className="h-px flex-1 bg-border" />
+                            <span className={emEtapaVinculos ? "text-primary" : "text-muted"}>2. Vínculos</span>
+                        </div>
+                    )}
+
+                    {emEtapaVinculos ? (
+                        <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5">
+                            <div className="rounded-xl border border-border p-4">
+                                <p className="text-xs text-muted">Cliente cadastrado</p>
+                                <p className="text-sm font-bold text-foreground">{clienteCriado.nomeProdutor}</p>
+                            </div>
+
+                            <section>
+                                <div className="mb-3 flex items-center justify-between gap-3">
+                                    <div>
+                                        <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Fazendas</h3>
+                                        <p className="text-xs text-muted">Propriedades vinculadas ao cliente.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setFazendaModalAberta(true)}
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+                                    >
+                                        <Plus size={14} /> Fazenda
+                                    </button>
+                                </div>
+
+                                {fazendas.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-border p-4 text-center">
+                                        <Building2 className="mx-auto mb-2 text-muted" size={18} />
+                                        <p className="text-xs text-muted">Nenhuma fazenda vinculada.</p>
+                                    </div>
+                                ) : (
+                                    <ul className="divide-y divide-border rounded-xl border border-border">
+                                        {fazendas.map((fazenda) => (
+                                            <li key={fazenda.id} className="flex items-center gap-2 p-3 text-sm font-medium">
+                                                <Building2 size={15} className="text-primary" />
+                                                {fazenda.nome}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+
+                            <GruposWhatsappSection clienteId={clienteCriado.id} />
+
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="w-full cursor-pointer rounded-2xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-700"
+                            >
+                                Concluir
+                            </button>
+                        </div>
+                    ) : (
+                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-5">
+                            <MaskedField
+                                mask="cpf-cnpj"
+                                label="CPF / CNPJ do Produtor"
+                                registration={register("documento")}
+                                error={errors.documento}
+                                placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                            />
+
+                            <Input
+                                label="Nome do Cliente"
+                                registration={register("nomeProdutor")}
+                                error={errors.nomeProdutor}
+                                placeholder="Ex: José da Silva"
+                                required
+                            />
+
+                            <SelectField
+                                label="Empresa"
+                                registration={register("empresaId")}
+                                error={errors.empresaId}
+                                options={empresasOptions}
+                                placeholder="Selecione a empresa deste Cliente"
+                                required
+                            />
+
+                            {isEditing && cliente && (
+                                <GruposWhatsappSection clienteId={cliente.id} />
+                            )}
+
+                            {apiError && (
+                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                                    <p className="text-xs font-bold text-primary">⚠️ {apiError}</p>
+                                </div>
+                            )}
+
+                            <div className="flex gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    className="flex-1 cursor-pointer rounded-2xl border border-border py-3 text-sm font-semibold text-muted hover:bg-muted/5"
+                                >
+                                    Cancelar
+                                </button>
+                                <div className="flex-1">
+                                    <SubmitButton
+                                        label={isEditing ? "Salvar alterações" : "Cadastrar cliente"}
+                                        loadingLabel="Salvando..."
+                                        loading={isSubmitting}
+                                    />
+                                </div>
+                            </div>
+                        </form>
+                    )}
+                </div>
             </div>
-        </div>
+
+            {emEtapaVinculos && fazendaModalAberta && (
+                <FazendaModal
+                    clientes={[clienteCriado as ClienteOption]}
+                    estados={estados}
+                    clienteIdInicial={clienteCriado.id}
+                    onClose={() => setFazendaModalAberta(false)}
+                    onSalvo={() => {
+                        setFazendaModalAberta(false)
+                        void carregarVinculos(clienteCriado.id)
+                    }}
+                />
+            )}
+        </>
     )
 }

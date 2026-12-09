@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, FileText, MoreHorizontal, Pencil, Send, Trash2, X } from "lucide-react";
+import { Eye, FileText, MoreHorizontal, Pencil, Send, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -13,6 +13,8 @@ interface ActionMenuProps {
   onResendInvite?: () => void;
   onReport?: () => void;
   enabledActions?: ActionMenuOption[];
+  viewLabel?: string;
+  viewIcon?: LucideIcon;
   className?: string;
 }
 
@@ -23,6 +25,8 @@ export function DataTableActionMenu({
   onResendInvite,
   onReport,
   enabledActions = ["view", "edit", "delete"],
+  viewLabel = "Visualizar Registro",
+  viewIcon = Eye,
   className = "",
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
@@ -82,7 +86,7 @@ export function DataTableActionMenu({
   }, [open, isMobile]);
 
   const allActions = [
-    { key: "view" as const, label: "Visualizar Registro", icon: Eye, action: onView },
+    { key: "view" as const, label: viewLabel, icon: viewIcon, action: onView },
     { key: "edit" as const, label: "Editar Informações", icon: Pencil, action: onEdit },
     { key: "resendInvite" as const, label: "Reenviar Convite", icon: Send, action: onResendInvite },
     { key: "report" as const, label: "Exportar Relatório", icon: FileText, action: onReport },

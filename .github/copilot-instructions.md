@@ -69,6 +69,6 @@
 - `npm run test:e2e`: Playwright; reset seguro exige banco nomeado `_test`.
 
 ## 7. Referências adicionais
-- Não existem atualmente diretórios `.github/instructions/` ou `docs/architecture/`.
-- Criar detalhamento específico nesses diretórios sem duplicar este índice.
+- Detalhes do fluxo integrado de cadastro: `docs/architecture/cadastro-cliente-integrado.md`.
+- Ainda não existem arquivos em `.github/instructions/`; use esse diretório para instruções específicas por área sem duplicar este índice.
 - CI em `.github/workflows/ci.yml`; valida lint, tipos, unitários, E2E e build antes do deploy.

@@ -31,13 +31,21 @@ describe("fazendaSchema", () => {
         expect(resultado.success).toBe(false)
     })
 
-    it("rejeita sem cidadeId", () => {
+    it("aceita sem cidadeId", () => {
         const resultado = fazendaSchema.safeParse({
             nome: "Fazenda Teste",
             clienteId: "cliente-1",
-            cidadeId: "",
         })
-        expect(resultado.success).toBe(false)
+        expect(resultado.success).toBe(true)
+    })
+
+    it("aceita cidadeId nulo", () => {
+        const resultado = fazendaSchema.safeParse({
+            nome: "Fazenda Teste",
+            clienteId: "cliente-1",
+            cidadeId: null,
+        })
+        expect(resultado.success).toBe(true)
     })
 })
 

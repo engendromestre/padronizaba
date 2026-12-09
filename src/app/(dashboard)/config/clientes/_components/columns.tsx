@@ -1,6 +1,7 @@
 "use client"
 
 import { DataTableActionMenu } from "@/components/data-table/DataTableActionMenu"
+import { Network } from "lucide-react"
 import { ColumnDef } from "@tanstack/react-table"
 
 export interface ClienteItem {
@@ -15,12 +16,13 @@ export interface ClienteItem {
 }
 
 interface ColumnActions {
+    onView: (item: ClienteItem) => void
     onEdit: (item: ClienteItem) => void
     onDelete: (item: ClienteItem) => void
     canEdit: boolean
 }
 
-export function createColumns({ onEdit, onDelete }: ColumnActions): ColumnDef<ClienteItem>[] {
+export function createColumns({ onView, onEdit, onDelete }: ColumnActions): ColumnDef<ClienteItem>[] {
     return [
         {
             accessorKey: "nomeProdutor",
@@ -67,9 +69,12 @@ export function createColumns({ onEdit, onDelete }: ColumnActions): ColumnDef<Cl
             cell: ({ row }) => (
                 <div className="text-right pr-2">
                     <DataTableActionMenu
+                        onView={() => onView(row.original)}
+                        viewLabel="Gerenciar fazendas e grupos"
+                        viewIcon={Network}
                         onEdit={() => onEdit(row.original)}
                         onDelete={() => onDelete(row.original)}
-                        enabledActions={["edit", "delete"]}
+                        enabledActions={["view", "edit", "delete"]}
                     />
                 </div>
             ),

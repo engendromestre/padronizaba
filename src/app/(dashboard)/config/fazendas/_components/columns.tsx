@@ -7,11 +7,11 @@ export interface FazendaItem {
     id: string
     nome: string
     clienteId: string
-    cidadeId: string
+    cidadeId: string | null
     ativo: boolean
     createdAt: string
     cliente: { nomeProdutor: string }
-    cidade: { nome: string; estado: { id: string; uf: string } }
+    cidade: { nome: string; estado: { id: string; uf: string } } | null
     _count: { consultas: number }
 }
 
@@ -40,10 +40,14 @@ export function createColumns({ onEdit, onDelete }: ColumnActions): ColumnDef<Fa
         {
             id: "cidade",
             header: "Cidade / UF",
-            accessorFn: (row) => `${row.cidade.nome} ${row.cidade.estado.uf}`,
+            accessorFn: (row) => row.cidade
+                ? `${row.cidade.nome} ${row.cidade.estado.uf}`
+                : "Localidade não informada",
             cell: ({ row }) => (
                 <p className="text-sm text-muted">
-                    {row.original.cidade.nome} / {row.original.cidade.estado.uf}
+                    {row.original.cidade
+                        ? `${row.original.cidade.nome} / ${row.original.cidade.estado.uf}`
+                        : "Localidade não informada"}
                 </p>
             ),
         },

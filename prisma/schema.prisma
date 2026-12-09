@@ -109,14 +109,14 @@ model Fazenda {
   id        String    @id @default(cuid())
   nome      String
   clienteId String
-  cidadeId  String
+  cidadeId  String?
   ativo     Boolean   @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
   cliente   Cliente    @relation(fields: [clienteId], references: [id])
-  cidade    Cidade     @relation(fields: [cidadeId], references: [id])
+  cidade    Cidade?    @relation(fields: [cidadeId], references: [id])
   consultas Consulta[]
 
   @@map("fazendas")
