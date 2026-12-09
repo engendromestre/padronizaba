@@ -37,6 +37,7 @@ interface FazendaModalProps {
     fazenda?: FazendaItem | null
     clientes: ClienteOption[]
     estados: EstadoOption[]
+    clienteIdInicial?: string
     onClose: () => void
     onSalvo: (fazenda: FazendaItem) => void
 }
@@ -49,7 +50,7 @@ function formatarDocumento(doc: string | null) {
     return doc
 }
 
-export function FazendaModal({ fazenda, clientes, estados, onClose, onSalvo }: FazendaModalProps) {
+export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onClose, onSalvo }: FazendaModalProps) {
     const isEditing = !!fazenda
     const [apiError, setApiError] = useState<string | null>(null)
     const [cidades, setCidades] = useState<CidadeOption[]>(
@@ -68,7 +69,7 @@ export function FazendaModal({ fazenda, clientes, estados, onClose, onSalvo }: F
         resolver: zodResolver(fazendaModalSchema),
         defaultValues: {
             nome: fazenda?.nome ?? "",
-            clienteId: fazenda?.clienteId ?? "",
+            clienteId: fazenda?.clienteId ?? clienteIdInicial ?? "",
             cidadeId: fazenda?.cidadeId ?? "",
             estadoId: fazenda?.cidade.estado.id ?? "",
         },
@@ -204,6 +205,7 @@ export function FazendaModal({ fazenda, clientes, estados, onClose, onSalvo }: F
                                 options={clientesOptions}
                                 placeholder="Buscar cliente..."
                                 emptyMessage="Nenhum cliente cadastrado."
+                                disabled={!!clienteIdInicial}
                                 required
                             />
                         )}

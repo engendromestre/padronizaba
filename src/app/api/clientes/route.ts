@@ -1,6 +1,7 @@
 import { registrarAuditoria } from "@/lib/auditoria"
 import { auth } from "@/lib/auth"
 import { filtroClientes } from "@/lib/permissoes"
+import { parsePaginationParams, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { headers } from "next/headers"
 import { NextResponse } from "next/server"
@@ -12,14 +13,30 @@ async function getIp() {
         ?? null
 }
 
-export async function GET() {
+export async function GET(req: Request) {
     const session = await auth()
     if (!session?.user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
 
+    const { searchParams } = new URL(req.url)
+    const pagination = parsePaginationParams(searchParams)
+    if (pagination.requested && !pagination.valid) {
+        return NextResponse.json({ error: "Parâmetros de paginação inválidos." }, { status: 400 })
+    }
+
+    const search = searchParams.get("search")?.trim() ?? ""
+    const documentSearch = search.replace(/\D/g, "")
+    const paginada = pagination.requested || searchParams.has("search")
     const clientes = await prisma.cliente.findMany({
         where: {
             ...filtroClientes(session.user),
             deletedAt: null,
+            ...(search ? {
+                OR: [
+                    { nomeProdutor: { contains: search, mode: "insensitive" as const } },
+                    { empresa: { is: { nome: { contains: search, mode: "insensitive" as const } } } },
+                    ...(documentSearch ? [{ documento: { contains: documentSearch } }] : []),
+                ],
+            } : {}),
         },
         include: {
             empresa: { select: { nome: true } },
@@ -30,10 +47,13 @@ export async function GET() {
                 }
             }
         },
-        orderBy: { nomeProdutor: "asc" },
+        orderBy: [{ nomeProdutor: "asc" }, { id: "asc" }],
+        ...(paginada ? { skip: pagination.offset, take: pagination.limit + 1 } : {}),
     })
 
-    return NextResponse.json(clientes)
+    return NextResponse.json(
+        paginada ? toPaginatedResponse(clientes, pagination.limit) : clientes
+    )
 }
 
 export async function POST(req: Request) {
