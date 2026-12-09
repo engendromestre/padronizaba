@@ -177,7 +177,9 @@ export function ClienteDetalhesModal({
                                                 <div className="min-w-0">
                                                     <p className="truncate text-sm font-semibold">{fazenda.nome}</p>
                                                     <p className="text-xs text-muted">
-                                                        {fazenda.cidade.nome} / {fazenda.cidade.estado.uf}
+                                                        {fazenda.cidade
+                                                            ? `${fazenda.cidade.nome} / ${fazenda.cidade.estado.uf}`
+                                                            : "Localidade não informada"}
                                                     </p>
                                                 </div>
                                             </div>

@@ -1,0 +1,2 @@
+ALTER TABLE "fazendas"
+  ALTER COLUMN "cidadeId" DROP NOT NULL;

@@ -58,7 +58,7 @@ export async function PUT(
 
         const depois = await prisma.fazenda.update({
             where: { id },
-            data: { nome: nome.trim(), clienteId, cidadeId },
+            data: { nome: nome.trim(), clienteId, cidadeId: cidadeId || null },
             include: {
                 cliente: { select: { nomeProdutor: true } },
                 cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },

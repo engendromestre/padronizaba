@@ -53,7 +53,8 @@ flowchart TD
 - Na listagem de clientes, a ação **Visualizar** abre os detalhes do cliente.
 - Os detalhes mostram cadastro, fazendas associadas e grupos de WhatsApp.
 - Fazendas podem ser criadas ou editadas dentro do contexto do cliente. O campo
-  Cliente fica pré-selecionado e bloqueado nesse fluxo.
+  Cliente fica pré-selecionado e bloqueado nesse fluxo. Estado e cidade são
+  opcionais.
 - Grupos são vinculados/desvinculados no mesmo contexto, usando a curadoria da
   Evolution já existente.
 - Dados cadastrais continuam sendo alterados pelo formulário existente.
@@ -61,7 +62,7 @@ flowchart TD
 
 ## Persistência e APIs
 
-- Não há mudança no modelo de dados nem migração.
+- Fazendas podem não ter cidade associada; estado e cidade são opcionais no cadastro.
 - Fazendas continuam usando `/api/fazendas` e `/api/fazendas/[id]`.
 - Grupos continuam usando `/api/clientes/[id]/grupos`,
   `/api/clientes/[id]/grupos/[grupoId]` e `/api/evolution/grupos`.

@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     }
 
     const fazenda = await prisma.fazenda.create({
-        data: { nome: nome.trim(), clienteId, cidadeId },
+        data: { nome: nome.trim(), clienteId, cidadeId: cidadeId || null },
         include: {
             cliente: { select: { nomeProdutor: true } },
             cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
         registroId: fazenda.id,
         acao: "CREATE",
         dadosAntes: null,
-        dadosDepois: { nome: fazenda.nome, clienteId, cidadeId },
+        dadosDepois: { nome: fazenda.nome, clienteId, cidadeId: fazenda.cidadeId },
         ipOrigem: ip,
     })
 

@@ -10,7 +10,7 @@ import { z } from "zod"
 import { FazendaItem } from "../columns"
 
 const fazendaModalSchema = fazendaSchema.extend({
-    estadoId: z.string().min(1, "Selecione um estado."),
+    estadoId: z.string(),
 })
 
 type FazendaModalForm = z.infer<typeof fazendaModalSchema>
@@ -54,7 +54,7 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
     const isEditing = !!fazenda
     const [apiError, setApiError] = useState<string | null>(null)
     const [cidades, setCidades] = useState<CidadeOption[]>(
-        fazenda ? [{ id: fazenda.cidadeId, nome: fazenda.cidade.nome }] : []
+        fazenda?.cidade ? [{ id: fazenda.cidadeId ?? "", nome: fazenda.cidade.nome }] : []
     )
     const [loadingCidades, setLoadingCidades] = useState(false)
 
@@ -71,12 +71,12 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
             nome: fazenda?.nome ?? "",
             clienteId: fazenda?.clienteId ?? clienteIdInicial ?? "",
             cidadeId: fazenda?.cidadeId ?? "",
-            estadoId: fazenda?.cidade.estado.id ?? "",
+            estadoId: fazenda?.cidade?.estado.id ?? "",
         },
     })
 
     const estadoId = watch("estadoId")
-    const estadoInicialRef = useRef(fazenda?.cidade.estado.id ?? "")
+    const estadoInicialRef = useRef(fazenda?.cidade?.estado.id ?? "")
 
     useEffect(() => {
         if (!estadoId) {
@@ -136,7 +136,7 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
         const payload: FazendaForm = {
             nome: data.nome,
             clienteId: data.clienteId,
-            cidadeId: data.cidadeId,
+            cidadeId: data.cidadeId || null,
         }
 
         try {
@@ -212,12 +212,11 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
                     />
 
                     <SelectField
-                        label="Estado"
+                        label="Estado (opcional)"
                         registration={register("estadoId")}
                         error={errors.estadoId}
                         options={estadosOptions}
                         placeholder="Selecione o estado"
-                        required
                     />
 
                     <Controller
@@ -225,8 +224,8 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
                         control={control}
                         render={({ field }) => (
                             <ComboboxField
-                                label="Cidade"
-                                value={field.value}
+                                label="Cidade (opcional)"
+                                value={field.value ?? ""}
                                 onChange={field.onChange}
                                 error={errors.cidadeId}
                                 options={cidadesOptions}
@@ -234,7 +233,6 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
                                 emptyMessage="Nenhuma cidade cadastrada neste estado."
                                 disabled={!estadoId}
                                 loading={loadingCidades}
-                                required
                             />
                         )}
                     />
