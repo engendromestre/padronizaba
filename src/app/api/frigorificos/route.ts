@@ -1,5 +1,6 @@
 import { registrarAuditoria } from "@/lib/auditoria"
 import { auth } from "@/lib/auth"
+import { parsePaginationParams, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { headers } from "next/headers"
 import { NextResponse } from "next/server"
@@ -16,22 +17,20 @@ export async function GET(req: Request) {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
-  const paginada = searchParams.has("limit") || searchParams.has("offset")
-  const limit = Number(searchParams.get("limit") ?? "20")
-  const offset = Number(searchParams.get("offset") ?? "0")
+  const pagination = parsePaginationParams(searchParams)
 
   if (
-    paginada &&
-    (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
-      !Number.isSafeInteger(offset) || offset < 0)
+    pagination.requested &&
+    !pagination.valid
   ) {
     return NextResponse.json({ error: "Parâmetros de paginação inválidos." }, { status: 400 })
   }
 
+  const paginada = pagination.requested
   const frigorificos = await prisma.frigorifico.findMany({
     where: { deletedAt: null },
     orderBy: [{ nome: "asc" }, { id: "asc" }],
-    ...(paginada ? { skip: offset, take: limit + 1 } : {}),
+    ...(paginada ? { skip: pagination.offset, take: pagination.limit + 1 } : {}),
     select: {
       id: true,
       nome: true,
@@ -49,10 +48,7 @@ export async function GET(req: Request) {
   })
 
   if (paginada) {
-    return NextResponse.json({
-      data: frigorificos.slice(0, limit),
-      hasMore: frigorificos.length > limit,
-    })
+    return NextResponse.json(toPaginatedResponse(frigorificos, pagination.limit))
   }
 
   return NextResponse.json(frigorificos)

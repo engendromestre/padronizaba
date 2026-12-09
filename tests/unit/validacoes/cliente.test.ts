@@ -1,4 +1,4 @@
-import { clienteSchema } from "@/lib/validacoes/cliente"
+import { clienteSchema, normalizarDocumentoCliente } from "@/lib/validacoes/cliente"
 import { describe, expect, it } from "vitest"
 
 describe("clienteSchema", () => {
@@ -40,5 +40,19 @@ describe("clienteSchema", () => {
       nomeProdutor: "A",
       documento: "",
     }).success).toBe(false)
+  })
+
+  it("normaliza CPF formatado para apenas dígitos", () => {
+    expect(normalizarDocumentoCliente("123.456.789-00")).toBe("12345678900")
+  })
+
+  it("normaliza CNPJ formatado para apenas dígitos", () => {
+    expect(normalizarDocumentoCliente("12.345.678/0001-90")).toBe("12345678000190")
+  })
+
+  it("converte documento vazio ou ausente em null", () => {
+    expect(normalizarDocumentoCliente("")).toBeNull()
+    expect(normalizarDocumentoCliente(null)).toBeNull()
+    expect(normalizarDocumentoCliente(undefined)).toBeNull()
   })
 })

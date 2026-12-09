@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { DEFAULT_PAGE_SIZE, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import { ClientesClient } from "./_components/ClientesClient"
@@ -21,7 +22,7 @@ export default async function ClientesPage() {
         ? { deletedAt: null }
         : { empresaId: session.user.empresaId ?? "", deletedAt: null }
 
-    const [clientes, empresas] = await Promise.all([
+    const [clientesQuery, empresas] = await Promise.all([
         prisma.cliente.findMany({
             where,
             include: {
@@ -33,7 +34,8 @@ export default async function ClientesPage() {
                     }
                 }
             },
-            orderBy: { nomeProdutor: "asc" },
+            orderBy: [{ nomeProdutor: "asc" }, { id: "asc" }],
+            take: DEFAULT_PAGE_SIZE + 1,
         }),
         prisma.empresa.findMany({
             orderBy: { nome: "asc" },
@@ -41,8 +43,10 @@ export default async function ClientesPage() {
         }),
     ])
 
+    const paginaInicial = toPaginatedResponse(clientesQuery, DEFAULT_PAGE_SIZE)
+
     // Serializa garantindo que o _count e a estrutura batam 100% com o ClienteItem
-    const clientesSerializados = clientes.map(cliente => ({
+    const clientesSerializados = paginaInicial.data.map(cliente => ({
         ...cliente,
         createdAt: cliente.createdAt.toISOString(),
         updatedAt: cliente.updatedAt.toISOString(),
@@ -52,6 +56,7 @@ export default async function ClientesPage() {
     return (
         <ClientesClient
             initialClientes={clientesSerializados}
+            initialHasMore={paginaInicial.hasMore}
             empresas={empresas}
             isSuperAdmin={isSuperAdmin}
             isAdmin={isAdmin}

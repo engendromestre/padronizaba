@@ -4,10 +4,17 @@ import { DataTable } from "@/components/data-table/DataTable"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { ToastList } from "@/components/ui/ToastList"
 import { useToast } from "@/components/ui/useToast"
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { useRouter } from "next/navigation"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ClienteItem, createColumns } from "./columns"
 import { ClienteModal } from "./modals/ClienteModal"
+import { ClienteDetalhesModal } from "./modals/ClienteDetalhesModal"
+
+interface ClientesPage {
+    data: ClienteItem[]
+    hasMore: boolean
+}
 
 interface Empresa {
     id: string
@@ -16,32 +23,121 @@ interface Empresa {
 
 interface ClientesClientProps {
     initialClientes: ClienteItem[]
+    initialHasMore: boolean
     empresas: Empresa[]
     isSuperAdmin: boolean
     isAdmin: boolean
 }
 
-export function ClientesClient({ initialClientes, empresas, isSuperAdmin, isAdmin }: ClientesClientProps) {
+export function ClientesClient({ initialClientes, initialHasMore, empresas, isSuperAdmin, isAdmin }: ClientesClientProps) {
     const router = useRouter()
     const { toasts, addToast } = useToast()
 
     const [clientes, setClientes] = useState<ClienteItem[]>(initialClientes ?? [])
+    const [hasMore, setHasMore] = useState(initialHasMore)
+    const [search, setSearch] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [modalOpen, setModalOpen] = useState(false)
     const [clienteSelecionado, setClienteSelecionado] = useState<ClienteItem | null>(null)
+    const [clienteDetalhes, setClienteDetalhes] = useState<ClienteItem | null>(null)
     const [confirmDelete, setConfirmDelete] = useState<ClienteItem | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
+    const requestId = useRef(0)
+    const currentSearch = useRef(search)
+    const searchWasChanged = useRef(false)
 
-    async function recarregar() {
-        const res = await fetch("/api/clientes")
-        if (res.ok) {
-            const data = await res.json()
-            setClientes(data ?? [])
+    const buscarPagina = useCallback(async (termo: string, offset: number): Promise<ClientesPage> => {
+        const params = new URLSearchParams({
+            limit: String(DEFAULT_PAGE_SIZE),
+            offset: String(offset),
+            search: termo,
+        })
+        const res = await fetch(`/api/clientes?${params}`)
+        const json = await res.json()
+
+        if (!res.ok) {
+            throw new Error(json.error ?? "Erro ao carregar clientes.")
         }
-    }
+        if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+            throw new Error("Resposta inesperada ao carregar clientes.")
+        }
+
+        return json as ClientesPage
+    }, [])
+
+    const handleSearchChange = useCallback((value: string) => {
+        currentSearch.current = value
+        searchWasChanged.current = true
+        setSearch(value)
+    }, [])
+
+    useEffect(() => {
+        if (!searchWasChanged.current) return
+
+        let cancelled = false
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        const timeout = setTimeout(async () => {
+            try {
+                const page = await buscarPagina(search, 0)
+                if (cancelled || currentRequestId !== requestId.current) return
+                setClientes(page.data)
+                setHasMore(page.hasMore)
+            } catch (error) {
+                if (!cancelled && currentRequestId === requestId.current) {
+                    addToast("error", error instanceof Error ? error.message : "Erro de conexão ao carregar clientes.")
+                }
+            } finally {
+                if (!cancelled && currentRequestId === requestId.current) setIsLoading(false)
+            }
+        }, 300)
+
+        return () => {
+            clearTimeout(timeout)
+            cancelled = true
+        }
+    }, [search, buscarPagina, addToast])
+
+    const carregarMais = useCallback(async () => {
+        if (isLoadingMore || !hasMore) return
+        const termo = currentSearch.current
+        const currentRequestId = requestId.current
+        setIsLoadingMore(true)
+        try {
+            const page = await buscarPagina(termo, clientes.length)
+            if (currentRequestId !== requestId.current || termo !== currentSearch.current) return
+            setClientes((prev) => [...prev, ...page.data])
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro de conexão ao carregar clientes.")
+        } finally {
+            setIsLoadingMore(false)
+        }
+    }, [addToast, buscarPagina, clientes.length, hasMore, isLoadingMore])
+
+    const recarregar = useCallback(async () => {
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        try {
+            const page = await buscarPagina(currentSearch.current, 0)
+            if (currentRequestId !== requestId.current) return
+            setClientes(page.data)
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao carregar clientes.")
+        } finally {
+            if (currentRequestId === requestId.current) setIsLoading(false)
+        }
+    }, [addToast, buscarPagina])
 
     const handleEdit = useCallback((cliente: ClienteItem) => {
         setClienteSelecionado(cliente)
         setModalOpen(true)
+    }, [])
+
+    const handleView = useCallback((cliente: ClienteItem) => {
+        setClienteDetalhes(cliente)
     }, [])
 
     const handleDelete = useCallback((cliente: ClienteItem) => {
@@ -71,11 +167,12 @@ export function ClientesClient({ initialClientes, empresas, isSuperAdmin, isAdmi
 
     const columns = useMemo(() =>
         createColumns({
+            onView: handleView,
             onEdit: handleEdit,
             onDelete: handleDelete,
             canEdit: isSuperAdmin || isAdmin,
         }),
-        [handleEdit, handleDelete, isSuperAdmin, isAdmin]
+        [handleView, handleEdit, handleDelete, isSuperAdmin, isAdmin]
     )
 
     const podeGerenciar = isSuperAdmin || isAdmin
@@ -102,6 +199,12 @@ export function ClientesClient({ initialClientes, empresas, isSuperAdmin, isAdmi
                     columns={columns}
                     data={clientes}
                     searchPlaceholder="Buscar produtor..."
+                    searchValue={search}
+                    onSearchChange={handleSearchChange}
+                    isLoading={isLoading}
+                    hasMore={hasMore && !isLoading}
+                    onLoadMore={carregarMais}
+                    isLoadingMore={isLoadingMore}
                     headerActions={headerActions}
                 />
             </div>
@@ -116,6 +219,18 @@ export function ClientesClient({ initialClientes, empresas, isSuperAdmin, isAdmi
                         addToast("success", clienteSelecionado ? "Cliente atualizado!" : "Cliente cadastrado!")
                         await recarregar()
                         router.refresh()
+                    }}
+                />
+            )}
+
+            {clienteDetalhes && (
+                <ClienteDetalhesModal
+                    cliente={clienteDetalhes}
+                    clientes={clientes}
+                    onClose={() => setClienteDetalhes(null)}
+                    onEdit={() => {
+                        setClienteDetalhes(null)
+                        handleEdit(clienteDetalhes)
                     }}
                 />
             )}

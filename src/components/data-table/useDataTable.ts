@@ -14,7 +14,8 @@ import { useCallback, useState } from "react";
 
 export function useDataTable<TData>(
     columns: ColumnDef<TData>[],
-    data: TData[]
+    data: TData[],
+    options: { manualFiltering?: boolean; manualPagination?: boolean } = {}
 ) {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -35,6 +36,8 @@ export function useDataTable<TData>(
         onColumnFiltersChange: setColumnFilters,
         onGlobalFilterChange: setGlobalFilter,
         onRowSelectionChange: setRowSelection,
+        manualFiltering: options.manualFiltering,
+        manualPagination: options.manualPagination,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),

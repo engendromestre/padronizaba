@@ -19,6 +19,8 @@ interface DataTableProps<TData> {
     hasMore?: boolean;
     onLoadMore?: () => void;
     isLoadingMore?: boolean;
+    searchValue?: string;
+    onSearchChange?: (value: string) => void;
     advancedFilters?: (api: FilterAPI) => React.ReactNode;
     headerActions?: React.ReactNode;
 }
@@ -33,6 +35,8 @@ export function DataTable<TData>({
     hasMore = false,
     onLoadMore,
     isLoadingMore = false,
+    searchValue,
+    onSearchChange,
     advancedFilters,
     headerActions,
 }: DataTableProps<TData>) {
@@ -43,7 +47,10 @@ export function DataTable<TData>({
         columnFilters,
         setColumnFilter,
         clearColumnFilters,
-    } = useDataTable(columns, data);
+    } = useDataTable(columns, data, {
+        manualFiltering: onSearchChange !== undefined,
+        manualPagination: onLoadMore !== undefined,
+    });
 
     const filterAPI: FilterAPI = useMemo(() => ({
         setColumnFilter,
@@ -56,8 +63,8 @@ export function DataTable<TData>({
     return (
         <div className="space-y-3">
             <DataTableHeader
-                globalFilter={globalFilter}
-                onGlobalFilterChange={setGlobalFilter}
+                globalFilter={searchValue ?? globalFilter}
+                onGlobalFilterChange={onSearchChange ?? setGlobalFilter}
                 searchPlaceholder={searchPlaceholder}
                 filtersNode={filtersNode}
                 activeFilterCount={columnFilters.length}
