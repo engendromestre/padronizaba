@@ -1,5 +1,6 @@
 // src/app/(dashboard)/config/empresas/page.tsx
 import { auth } from "@/lib/auth"
+import { DEFAULT_PAGE_SIZE, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import { EmpresasClient } from "./components/EmpresasClient"
@@ -18,11 +19,12 @@ export default async function EmpresasPage() {
     ? { deletedAt: null }
     : { id: session.user.empresaId ?? "", deletedAt: null }
 
-  const [empresas, estados] = await Promise.all([
+  const [empresasQuery, estados] = await Promise.all([
     prisma.empresa.findMany({
       where,
       include: { estado: { select: { nome: true, uf: true } } },
-      orderBy: { nome: "asc" },
+      orderBy: [{ nome: "asc" }, { id: "asc" }],
+      take: DEFAULT_PAGE_SIZE + 1,
     }),
     prisma.estado.findMany({
       orderBy: { nome: "asc" },
@@ -30,9 +32,11 @@ export default async function EmpresasPage() {
     }),
   ])
 
+  const paginaInicial = toPaginatedResponse(empresasQuery, DEFAULT_PAGE_SIZE)
   return (
     <EmpresasClient
-      initialEmpresas={empresas}
+      initialEmpresas={paginaInicial.data}
+      initialHasMore={paginaInicial.hasMore}
       estados={estados}
       isSuperAdmin={isSuperAdmin}
     />

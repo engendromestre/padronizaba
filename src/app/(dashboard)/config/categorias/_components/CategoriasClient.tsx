@@ -8,18 +8,113 @@ import { ToastList } from "@/components/ui/ToastList"
 import { useToast } from "@/components/ui/useToast"
 import { Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CategoriaItem, createColumns } from "./columns"
 import { EditCategoriaModal } from "./modals/EditCategoriaModal"
 
 interface CategoriasClientProps {
     initialData: CategoriaItem[]
+    initialHasMore: boolean
 }
 
-export function CategoriasClient({ initialData }: CategoriasClientProps) {
+interface CategoriasPage {
+    data: CategoriaItem[]
+    hasMore: boolean
+}
+
+const TAMANHO_PAGINA = 10
+
+export function CategoriasClient({ initialData, initialHasMore }: CategoriasClientProps) {
     const router = useRouter()
     const { toasts, addToast } = useToast()
     const [categorias, setCategorias] = useState<CategoriaItem[]>(initialData)
+    const [hasMore, setHasMore] = useState(initialHasMore)
+    const [search, setSearch] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
+    const requestId = useRef(0)
+    const currentSearch = useRef(search)
+    const searchInitialized = useRef(false)
+
+    const buscarPagina = useCallback(async (termo: string, offset: number): Promise<CategoriasPage> => {
+        const params = new URLSearchParams({
+            limit: String(TAMANHO_PAGINA),
+            offset: String(offset),
+            search: termo,
+        })
+        const res = await fetch(`/api/categorias?${params}`)
+        const json = await res.json()
+        if (!res.ok) throw new Error(json.error ?? "Erro ao carregar categorias.")
+        if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+            throw new Error("Resposta inesperada ao carregar categorias.")
+        }
+        return json as CategoriasPage
+    }, [])
+
+    const handleSearchChange = useCallback((value: string) => {
+        currentSearch.current = value
+        setSearch(value)
+    }, [])
+
+    useEffect(() => {
+        if (!searchInitialized.current) {
+            searchInitialized.current = true
+            return
+        }
+        let cancelled = false
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        const timeout = setTimeout(async () => {
+            try {
+                const page = await buscarPagina(search, 0)
+                if (cancelled || currentRequestId !== requestId.current) return
+                setCategorias(page.data)
+                setHasMore(page.hasMore)
+            } catch (error) {
+                if (!cancelled && currentRequestId === requestId.current) {
+                    addToast("error", error instanceof Error ? error.message : "Erro ao carregar categorias.")
+                }
+            } finally {
+                if (!cancelled && currentRequestId === requestId.current) setIsLoading(false)
+            }
+        }, 300)
+        return () => {
+            clearTimeout(timeout)
+            cancelled = true
+        }
+    }, [search, buscarPagina, addToast])
+
+    const carregarMais = useCallback(async () => {
+        if (isLoadingMore || !hasMore) return
+        const termo = currentSearch.current
+        const currentRequestId = requestId.current
+        setIsLoadingMore(true)
+        try {
+            const page = await buscarPagina(termo, categorias.length)
+            if (currentRequestId !== requestId.current || termo !== currentSearch.current) return
+            setCategorias((prev) => [...prev, ...page.data])
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao carregar categorias.")
+        } finally {
+            setIsLoadingMore(false)
+        }
+    }, [addToast, buscarPagina, categorias.length, hasMore, isLoadingMore])
+
+    const recarregar = useCallback(async () => {
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        try {
+            const page = await buscarPagina(currentSearch.current, 0)
+            if (currentRequestId !== requestId.current) return
+            setCategorias(page.data)
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao carregar categorias.")
+        } finally {
+            if (currentRequestId === requestId.current) setIsLoading(false)
+        }
+    }, [addToast, buscarPagina])
 
     const [editModal, setEditModal] = useState<{
         isOpen: boolean
@@ -44,17 +139,10 @@ export function CategoriasClient({ initialData }: CategoriasClientProps) {
         setConfirmDelete({ isOpen: true, categoria, isLoading: false })
     }, [])
 
-    const handleSalvo = useCallback((categoria: CategoriaItem) => {
-        setCategorias((prev) => {
-            const existe = prev.find((c) => c.id === categoria.id)
-            if (existe) {
-                return prev.map((c) => c.id === categoria.id ? categoria : c)
-                    .sort((a, b) => a.nome.localeCompare(b.nome))
-            }
-            return [...prev, categoria].sort((a, b) => a.nome.localeCompare(b.nome))
-        })
+    const handleSalvo = useCallback(() => {
+        void recarregar()
         router.refresh()
-    }, [router])
+    }, [router, recarregar])
 
     const confirmarDelete = useCallback(async () => {
         if (!confirmDelete.categoria) return
@@ -72,14 +160,14 @@ export function CategoriasClient({ initialData }: CategoriasClientProps) {
             }
 
             addToast("success", `"${confirmDelete.categoria.nome}" foi removida.`)
-            setCategorias((prev) => prev.filter((c) => c.id !== confirmDelete.categoria!.id))
+            await recarregar()
             router.refresh()
         } catch {
             addToast("error", "Erro de conexão. Tente novamente.")
         } finally {
             setConfirmDelete({ isOpen: false, categoria: null, isLoading: false })
         }
-    }, [confirmDelete.categoria, router, addToast])
+    }, [confirmDelete.categoria, router, addToast, recarregar])
 
     const columns = useMemo(() =>
         createColumns({ onEdit: handleEdit, onDelete: handleDelete }),
@@ -104,6 +192,12 @@ export function CategoriasClient({ initialData }: CategoriasClientProps) {
                     columns={columns}
                     data={categorias}
                     searchPlaceholder="Buscar categoria..."
+                    searchValue={search}
+                    onSearchChange={handleSearchChange}
+                    isLoading={isLoading}
+                    hasMore={hasMore && !isLoading}
+                    onLoadMore={carregarMais}
+                    isLoadingMore={isLoadingMore}
                     headerActions={headerActions}
                 />
             </div>

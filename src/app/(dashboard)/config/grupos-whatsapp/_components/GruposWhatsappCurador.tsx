@@ -3,7 +3,7 @@
 
 import { PageHeader } from "@/components/layout/PageHeader"
 import { RefreshCw } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 interface GrupoCache {
     id: string
@@ -13,9 +13,22 @@ interface GrupoCache {
     totalVinculos: number
 }
 
+interface GruposPage {
+    data: GrupoCache[]
+    hasMore: boolean
+    total: number
+    totalHabilitados: number
+}
+
+const TAMANHO_PAGINA = 10
+
 export function GruposWhatsappCurador() {
     const [grupos, setGrupos] = useState<GrupoCache[]>([])
     const [carregando, setCarregando] = useState(true)
+    const [carregandoMais, setCarregandoMais] = useState(false)
+    const [hasMore, setHasMore] = useState(false)
+    const [total, setTotal] = useState(0)
+    const [totalHabilitados, setTotalHabilitados] = useState(0)
     const [sincronizando, setSincronizando] = useState(false)
     const [sincronizacaoEmAndamento, setSincronizacaoEmAndamento] = useState(false)
     const [segundosRestantes, setSegundosRestantes] = useState(0)
@@ -23,25 +36,69 @@ export function GruposWhatsappCurador() {
     const [erro, setErro] = useState<string | null>(null)
     const [salvandoIds, setSalvandoIds] = useState<Set<string>>(new Set())
     const [aba, setAba] = useState<"habilitados" | "todos">("habilitados")
-    const habilitados = useMemo(
-        () => grupos.filter((g) => g.visivelParaVinculo),
-        [grupos]
-    )
+    const requestId = useRef(0)
+    const offsetRef = useRef(0)
+    const buscaRef = useRef(busca)
+    const abaRef = useRef(aba)
+    const filtrosInicializados = useRef(false)
 
-    async function carregar() {
-        setCarregando(true)
-        try {
-            const res = await fetch("/api/evolution/grupos/cache")
-            if (res.ok) setGrupos(await res.json())
-        } finally {
-            setCarregando(false)
+    const carregar = useCallback(async (offset = 0, termo = buscaRef.current, abaAtual = abaRef.current) => {
+        const id = ++requestId.current
+        if (offset === 0) {
+            setCarregando(true)
+            setCarregandoMais(false)
         }
-    }
+        else setCarregandoMais(true)
+        try {
+            const params = new URLSearchParams({
+                limit: String(TAMANHO_PAGINA),
+                offset: String(offset),
+                search: termo,
+            })
+            if (abaAtual === "habilitados") params.set("visivel", "true")
+            const res = await fetch(`/api/evolution/grupos/cache?${params}`)
+            const json = await res.json()
+            if (!res.ok) throw new Error(json.error ?? "Erro ao carregar grupos.")
+            if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+                throw new Error("Resposta inesperada ao carregar grupos.")
+            }
+            if (id !== requestId.current) return
+            const page = json as GruposPage
+            setGrupos((current) => offset === 0 ? page.data : [...current, ...page.data])
+            setHasMore(page.hasMore)
+            setTotal(page.total)
+            setTotalHabilitados(page.totalHabilitados)
+            offsetRef.current = offset + page.data.length
+            setErro(null)
+        } catch (error) {
+            if (id === requestId.current) {
+                setErro(error instanceof Error ? error.message : "Erro ao carregar grupos.")
+            }
+        } finally {
+            if (id === requestId.current) {
+                setCarregando(false)
+                setCarregandoMais(false)
+            }
+        }
+    }, [])
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch inicial com loading state
-        carregar()
-    }, [])
+        void carregar(0, "", "habilitados")
+    }, [carregar])
+
+    useEffect(() => {
+        buscaRef.current = busca
+        abaRef.current = aba
+        if (!filtrosInicializados.current) {
+            filtrosInicializados.current = true
+            return
+        }
+        const timeout = setTimeout(() => {
+            void carregar(0, busca, aba)
+        }, 300)
+        return () => clearTimeout(timeout)
+    }, [busca, aba, carregar])
 
     async function alternar(id: string, visivelAtual: boolean) {
         const novoValor = !visivelAtual
@@ -60,7 +117,12 @@ export function GruposWhatsappCurador() {
                 const json = await res.json().catch(() => ({}))
                 setErro(json.error ?? "Erro ao atualizar grupo.")
                 setGrupos((atual) => atual.map((g) => (g.id === id ? { ...g, visivelParaVinculo: visivelAtual } : g)))
+            } else {
+                await carregar(0)
             }
+        } catch {
+            setErro("Erro de conexão ao atualizar grupo.")
+            setGrupos((atual) => atual.map((g) => (g.id === id ? { ...g, visivelParaVinculo: visivelAtual } : g)))
         } finally {
             setSalvandoIds((atual) => {
                 const novo = new Set(atual)
@@ -74,7 +136,11 @@ export function GruposWhatsappCurador() {
         setSincronizando(true)
         try {
             const res = await fetch("/api/evolution/grupos/sincronizar", { method: "POST" })
-            if (!res.ok) return
+            if (!res.ok) {
+                const json = await res.json().catch(() => ({}))
+                setErro(json.error ?? "Erro ao sincronizar grupos.")
+                return
+            }
 
             setSincronizacaoEmAndamento(true)
             setSegundosRestantes(70)
@@ -92,27 +158,18 @@ export function GruposWhatsappCurador() {
             setTimeout(async () => {
                 clearInterval(intervalo)
                 setSincronizacaoEmAndamento(false)
-                await carregar()
+                await carregar(0)
             }, 70_000)
         } finally {
             setSincronizando(false)
         }
     }
 
-    const gruposFiltrados = useMemo(() => {
-        const termo = busca.trim().toLowerCase()
-        const base = aba === "habilitados" ? habilitados : grupos
-        if (!termo) return base
-        return base.filter((g) => g.nomeGrupo.toLowerCase().includes(termo))
-    }, [grupos, habilitados, aba, busca])
-
-    const totalVisiveis = grupos.filter((g) => g.visivelParaVinculo).length
-
     return (
         <div className="bg-background">
             <PageHeader
                 title="Grupos de WhatsApp"
-                subtitle={`Selecione quais dos ${grupos.length} grupos ficam disponíveis para vínculo com clientes. ${totalVisiveis} habilitado(s).`}
+                subtitle={`Selecione quais dos ${total} grupos ficam disponíveis para vínculo com clientes. ${totalHabilitados} habilitado(s).`}
             />
 
             <div className="px-4 pt-4 space-y-4 max-w-2xl mx-auto pb-12">
@@ -144,7 +201,7 @@ export function GruposWhatsappCurador() {
                                 : "text-muted"
                             }`}
                     >
-                        Habilitados ({habilitados.length})
+                        Habilitados ({totalHabilitados})
                     </button>
 
                     <button
@@ -155,7 +212,7 @@ export function GruposWhatsappCurador() {
                                 : "text-muted"
                             }`}
                     >
-                        Todos ({grupos.length})
+                        Todos ({total})
                     </button>
                 </div>
 
@@ -191,7 +248,7 @@ export function GruposWhatsappCurador() {
                     <p className="text-sm text-muted">Carregando grupos...</p>
                 ) : (
                     <div className="space-y-1.5">
-                        {gruposFiltrados.map((g) => (
+                        {grupos.map((g) => (
                             <label
                                 key={g.id}
                                 className="flex items-center gap-3 p-3 rounded-xl border border-border hover:bg-muted/5 cursor-pointer transition-all"
@@ -217,8 +274,18 @@ export function GruposWhatsappCurador() {
                                 )}
                             </label>
                         ))}
-                        {gruposFiltrados.length === 0 && (
+                        {grupos.length === 0 && (
                             <p className="text-sm text-muted text-center py-8">Nenhum grupo encontrado.</p>
+                        )}
+                        {hasMore && (
+                            <button
+                                type="button"
+                                onClick={() => void carregar(offsetRef.current)}
+                                disabled={carregandoMais}
+                                className="w-full mt-3 py-3 border-2 border-gray-300 text-gray-500 text-center rounded-xl text-sm font-bold bg-white disabled:opacity-50"
+                            >
+                                {carregandoMais ? "Carregando..." : "Carregar mais resultados"}
+                            </button>
                         )}
                     </div>
                 )}

@@ -1,7 +1,6 @@
 "use client";
 
 import { DataTable } from "@/components/data-table/DataTable";
-import { FilterAPI } from "@/components/data-table/types";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/form/Button";
@@ -9,7 +8,7 @@ import { ToastList } from "@/components/ui/ToastList";
 import { useToast } from "@/components/ui/useToast";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createColumns, UserItem } from "./columns";
 import { EditUsuarioModal } from "./modals/EditusuarioModal";
 import { ResendResultModal } from "./modals/ResendResultModal";
@@ -18,11 +17,28 @@ import { UsuariosFilters } from "./UsuariosFilters";
 
 interface UsuariosClientProps {
     initialUsers: UserItem[];
+    initialHasMore: boolean;
 }
 
-export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
+interface UsuariosPage {
+    data: UserItem[];
+    hasMore: boolean;
+}
+
+const TAMANHO_PAGINA = 10;
+
+export function UsuariosClient({ initialUsers, initialHasMore }: UsuariosClientProps) {
     const router = useRouter();
     const [users, setUsers] = useState<UserItem[]>(initialUsers)
+    const [hasMore, setHasMore] = useState(initialHasMore)
+    const [search, setSearch] = useState("")
+    const [roleFilter, setRoleFilter] = useState("")
+    const [ativoFilter, setAtivoFilter] = useState("")
+    const [isLoading, setIsLoading] = useState(false)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
+    const requestId = useRef(0)
+    const queryRef = useRef("")
+    const filtersInitialized = useRef(false)
 
     const [modalConfig, setModalConfig] = useState<{
         isOpen: boolean;
@@ -73,6 +89,89 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
     const [resendingId, setResendingId] = useState<string | null>(null)
     const { toasts, addToast } = useToast()
 
+    const query = useMemo(() => {
+        const params = new URLSearchParams()
+        params.set("search", search)
+        if (roleFilter) params.set("role", roleFilter)
+        if (ativoFilter) params.set("ativo", ativoFilter)
+        return params.toString()
+    }, [search, roleFilter, ativoFilter])
+
+    const buscarPagina = useCallback(async (queryString: string, offset: number): Promise<UsuariosPage> => {
+        const params = new URLSearchParams(queryString)
+        params.set("limit", String(TAMANHO_PAGINA))
+        params.set("offset", String(offset))
+        const res = await fetch(`/api/admin/users?${params}`)
+        const json = await res.json()
+        if (!res.ok) throw new Error(json.error ?? "Erro ao carregar usuários.")
+        if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+            throw new Error("Resposta inesperada ao carregar usuários.")
+        }
+        return json as UsuariosPage
+    }, [])
+
+    useEffect(() => {
+        queryRef.current = query
+        if (!filtersInitialized.current) {
+            filtersInitialized.current = true
+            return
+        }
+
+        let cancelled = false
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        const timeout = setTimeout(async () => {
+            try {
+                const page = await buscarPagina(query, 0)
+                if (cancelled || currentRequestId !== requestId.current) return
+                setUsers(page.data)
+                setHasMore(page.hasMore)
+            } catch (error) {
+                if (!cancelled && currentRequestId === requestId.current) {
+                    addToast("error", error instanceof Error ? error.message : "Erro ao carregar usuários.")
+                }
+            } finally {
+                if (!cancelled && currentRequestId === requestId.current) setIsLoading(false)
+            }
+        }, 300)
+        return () => {
+            clearTimeout(timeout)
+            cancelled = true
+        }
+    }, [query, buscarPagina, addToast])
+
+    const carregarMais = useCallback(async () => {
+        if (isLoadingMore || !hasMore) return
+        const currentQuery = queryRef.current
+        const currentRequestId = requestId.current
+        setIsLoadingMore(true)
+        try {
+            const page = await buscarPagina(currentQuery, users.length)
+            if (currentRequestId !== requestId.current || currentQuery !== queryRef.current) return
+            setUsers((prev) => [...prev, ...page.data])
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao carregar usuários.")
+        } finally {
+            setIsLoadingMore(false)
+        }
+    }, [addToast, buscarPagina, hasMore, isLoadingMore, users.length])
+
+    const recarregar = useCallback(async () => {
+        const currentRequestId = ++requestId.current
+        setIsLoading(true)
+        try {
+            const page = await buscarPagina(queryRef.current, 0)
+            if (currentRequestId !== requestId.current) return
+            setUsers(page.data)
+            setHasMore(page.hasMore)
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao carregar usuários.")
+        } finally {
+            if (currentRequestId === requestId.current) setIsLoading(false)
+        }
+    }, [addToast, buscarPagina])
+
     const fecharModal = () => setModalConfig(prev => ({ ...prev, isOpen: false }));
 
     const [viewModal, setViewModal] = useState<{ isOpen: boolean; user: UserItem | null }>({
@@ -109,7 +208,8 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
                     }
 
                     addToast("success", `${user.nome} foi excluído com sucesso.`);
-                    router.refresh(); // re-busca os dados do servidor
+                    await recarregar()
+                    router.refresh()
                 } catch {
                     addToast("error", "Erro de conexão. Tente novamente.");
                 } finally {
@@ -117,7 +217,7 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
                 }
             },
         });
-    }, [router, addToast]);
+    }, [router, addToast, recarregar]);
 
     const handleSaveEdit = useCallback(async () => {
         if (!editModal.user) return
@@ -134,11 +234,7 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
                 return
             }
             addToast("success", "Usuário atualizado com sucesso.")
-            setUsers(prev => prev.map(u =>
-                u.id === editModal.user!.id
-                    ? { ...u, nome: editModal.nome, role: editModal.role, ativo: editModal.ativo }
-                    : u
-            ))
+            await recarregar()
             router.refresh()
             setEditModal(prev => ({ ...prev, isOpen: false }))
         } catch {
@@ -146,7 +242,7 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
         } finally {
             setEditModal(prev => ({ ...prev, isLoading: false }))
         }
-    }, [editModal, router, addToast])
+    }, [editModal, router, addToast, recarregar])
 
     const handleResendInvite = useCallback(async (user: UserItem) => {
         setResendingId(user.id)
@@ -171,10 +267,18 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
         }
     }, [addToast]);
 
-    const renderFilters = useCallback(
-        (api: FilterAPI) => <UsuariosFilters {...api} />,
-        []
-    )
+    const renderFilters = useCallback(() => (
+        <UsuariosFilters
+            role={roleFilter}
+            ativo={ativoFilter}
+            onRoleChange={setRoleFilter}
+            onAtivoChange={setAtivoFilter}
+        />
+    ), [roleFilter, ativoFilter])
+    const limparFiltros = useCallback(() => {
+        setRoleFilter("")
+        setAtivoFilter("")
+    }, [])
 
     const columns = useMemo(() =>
         createColumns({
@@ -207,8 +311,16 @@ export function UsuariosClient({ initialUsers }: UsuariosClientProps) {
                     columns={columns}
                     data={users}
                     searchPlaceholder="Buscar por nome, e-mail ou papel"
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    isLoading={isLoading}
+                    hasMore={hasMore && !isLoading}
+                    onLoadMore={carregarMais}
+                    isLoadingMore={isLoadingMore}
                     headerActions={headerActions}
                     advancedFilters={renderFilters}
+                    activeFilterCountOverride={Number(Boolean(roleFilter)) + Number(Boolean(ativoFilter))}
+                    onClearFiltersOverride={limparFiltros}
                 />
             </div>
 

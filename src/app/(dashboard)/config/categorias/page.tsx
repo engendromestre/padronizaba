@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { DEFAULT_PAGE_SIZE, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import { CategoriasClient } from "./_components/CategoriasClient"
@@ -14,14 +15,16 @@ export default async function CategoriasPage() {
     }
 
     const categorias = await prisma.categoriaAnimal.findMany({
-        orderBy: { nome: "asc" },
+        orderBy: [{ nome: "asc" }, { id: "asc" }],
+        take: DEFAULT_PAGE_SIZE + 1,
         select: { id: true, nome: true, createdAt: true },
     })
 
-    const initialData = categorias.map((c) => ({
+    const paginaInicial = toPaginatedResponse(categorias, DEFAULT_PAGE_SIZE)
+    const initialData = paginaInicial.data.map((c) => ({
         ...c,
         createdAt: c.createdAt.toISOString(),
     }))
 
-    return <CategoriasClient initialData={initialData} />
+    return <CategoriasClient initialData={initialData} initialHasMore={paginaInicial.hasMore} />
 }

@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth"
 import { filtroClientes, filtroFazendas } from "@/lib/permissoes"
+import { DEFAULT_PAGE_SIZE, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import { FazendasClient } from "./_components/FazendasClient"
@@ -14,7 +15,7 @@ export default async function FazendasPage() {
         redirect("/dashboard")
     }
 
-    const [fazendas, clientes, estados] = await Promise.all([
+    const [fazendasQuery, clientes, estados] = await Promise.all([
         prisma.fazenda.findMany({
             where: {
                 ...filtroFazendas(session.user),
@@ -25,7 +26,8 @@ export default async function FazendasPage() {
                 cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
                 _count: { select: { consultas: true } },
             },
-            orderBy: { nome: "asc" },
+            orderBy: [{ nome: "asc" }, { id: "asc" }],
+            take: DEFAULT_PAGE_SIZE + 1,
         }),
         prisma.cliente.findMany({
             where: {
@@ -46,7 +48,8 @@ export default async function FazendasPage() {
         }),
     ])
 
-    const initialData = fazendas.map((f) => ({
+    const paginaInicial = toPaginatedResponse(fazendasQuery, DEFAULT_PAGE_SIZE)
+    const initialData = paginaInicial.data.map((f) => ({
         ...f,
         createdAt: f.createdAt.toISOString(),
     }))
@@ -54,6 +57,7 @@ export default async function FazendasPage() {
     return (
         <FazendasClient
             initialData={initialData}
+            initialHasMore={paginaInicial.hasMore}
             clientes={clientes}
             estados={estados}
         />

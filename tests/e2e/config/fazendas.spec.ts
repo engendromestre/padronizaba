@@ -4,13 +4,21 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../../fixtures/credenciais"
 
 const BASE_URL = "http://localhost:3001"
 let fazendaIdCriada: string | undefined
+const fazendasParaLimpar: string[] = []
+
+test.setTimeout(90_000)
 
 test.describe("Fazendas", () => {
     test.afterEach(async ({ page }) => {
-        if (!fazendaIdCriada) return
-        const resposta = await page.context().request.delete(`/api/fazendas/${fazendaIdCriada}`)
-        expect(resposta.ok()).toBeTruthy()
-        fazendaIdCriada = undefined
+        if (fazendaIdCriada) {
+            const resposta = await page.context().request.delete(`/api/fazendas/${fazendaIdCriada}`)
+            expect(resposta.ok()).toBeTruthy()
+            fazendaIdCriada = undefined
+        }
+        for (const id of fazendasParaLimpar.splice(0)) {
+            const respostaFazenda = await page.context().request.delete(`/api/fazendas/${id}`)
+            expect(respostaFazenda.ok()).toBeTruthy()
+        }
     })
 
     test.beforeEach(async ({ page }) => {
@@ -76,5 +84,31 @@ test.describe("Fazendas", () => {
         expect(fazenda.cidadeId).toBeNull()
         expect(fazenda.cidade).toBeNull()
         await expect(page.locator("table").getByText("Localidade não informada")).toBeVisible()
+    })
+
+    test("deve pesquisar e carregar mais fazendas paginadas", async ({ page }) => {
+        const api = page.context().request
+        const prefixo = `Fazenda paginada ${Date.now()}`
+        for (let index = 0; index < 11; index++) {
+            const resposta = await api.post("/api/fazendas", {
+                data: {
+                    nome: `${prefixo} ${index.toString().padStart(2, "0")}`,
+                    clienteId: "cliente-test",
+                    cidadeId: null,
+                },
+            })
+            expect(resposta.status()).toBe(201)
+            fazendasParaLimpar.push((await resposta.json() as { id: string }).id)
+        }
+
+        await page.goto(`${BASE_URL}/config/fazendas`, { waitUntil: "networkidle" })
+        const busca = page.getByPlaceholder("Buscar fazenda, cliente ou cidade...")
+        await busca.fill(prefixo)
+
+        const ultimoDaPrimeiraPagina = page.locator("table").getByText(`${prefixo} 09`, { exact: true })
+        await expect(ultimoDaPrimeiraPagina).toBeVisible()
+        await expect(page.locator("table").getByText(`${prefixo} 10`, { exact: true })).toHaveCount(0)
+        await page.getByRole("button", { name: /carregar mais resultados/i }).click()
+        await expect(page.locator("table").getByText(`${prefixo} 10`, { exact: true })).toBeVisible()
     })
 })

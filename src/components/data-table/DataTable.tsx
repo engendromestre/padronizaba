@@ -22,6 +22,8 @@ interface DataTableProps<TData> {
     searchValue?: string;
     onSearchChange?: (value: string) => void;
     advancedFilters?: (api: FilterAPI) => React.ReactNode;
+    activeFilterCountOverride?: number;
+    onClearFiltersOverride?: () => void;
     headerActions?: React.ReactNode;
 }
 
@@ -38,6 +40,8 @@ export function DataTable<TData>({
     searchValue,
     onSearchChange,
     advancedFilters,
+    activeFilterCountOverride,
+    onClearFiltersOverride,
     headerActions,
 }: DataTableProps<TData>) {
     const {
@@ -59,6 +63,8 @@ export function DataTable<TData>({
     }), [setColumnFilter, clearColumnFilters, columnFilters]);
 
     const filtersNode = advancedFilters?.(filterAPI);
+    const activeFilterCount = activeFilterCountOverride ?? columnFilters.length
+    const clearFilters = onClearFiltersOverride ?? clearColumnFilters
 
     return (
         <div className="space-y-3">
@@ -67,8 +73,8 @@ export function DataTable<TData>({
                 onGlobalFilterChange={onSearchChange ?? setGlobalFilter}
                 searchPlaceholder={searchPlaceholder}
                 filtersNode={filtersNode}
-                activeFilterCount={columnFilters.length}
-                onClearFilters={clearColumnFilters}
+                activeFilterCount={activeFilterCount}
+                onClearFilters={clearFilters}
                 headerActions={headerActions}
             />
 
