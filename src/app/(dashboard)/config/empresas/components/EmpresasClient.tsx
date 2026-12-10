@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/useToast"
 import { ToastList } from "@/components/ui/ToastList"
 import { EmpresaModal } from "./modals/EmpresaModal"
 import { createColumns, EmpresaItem } from "./columns"
+import { useEffect, useRef } from "react"
 
 interface Estado {
   id: string
@@ -17,25 +18,112 @@ interface Estado {
 
 interface EmpresasClientProps {
   initialEmpresas: EmpresaItem[]
+  initialHasMore: boolean
   estados: Estado[]
   isSuperAdmin: boolean
 }
 
-export function EmpresasClient({ initialEmpresas, estados, isSuperAdmin }: EmpresasClientProps) {
+interface EmpresasPage {
+  data: EmpresaItem[]
+  hasMore: boolean
+}
+
+const TAMANHO_PAGINA = 10
+
+export function EmpresasClient({ initialEmpresas, initialHasMore, estados, isSuperAdmin }: EmpresasClientProps) {
   const router = useRouter()
   const { toasts, addToast } = useToast()
 
   const [empresas, setEmpresas] = useState<EmpresaItem[]>(initialEmpresas)
+  const [hasMore, setHasMore] = useState(initialHasMore)
+  const [search, setSearch] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const requestId = useRef(0)
+  const currentSearch = useRef(search)
+  const searchInitialized = useRef(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [empresaSelecionada, setEmpresaSelecionada] = useState<EmpresaItem | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<EmpresaItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
+  const buscarPagina = useCallback(async (termo: string, offset: number): Promise<EmpresasPage> => {
+    const params = new URLSearchParams({
+      limit: String(TAMANHO_PAGINA),
+      offset: String(offset),
+      search: termo,
+    })
+    const res = await fetch(`/api/empresas?${params}`)
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error ?? "Erro ao carregar empresas.")
+    if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
+      throw new Error("Resposta inesperada ao carregar empresas.")
+    }
+    return json as EmpresasPage
+  }, [])
+
+  const handleSearchChange = useCallback((value: string) => {
+    currentSearch.current = value
+    setSearch(value)
+  }, [])
+
+  useEffect(() => {
+    if (!searchInitialized.current) {
+      searchInitialized.current = true
+      return
+    }
+    let cancelled = false
+    const currentRequestId = ++requestId.current
+    setIsLoading(true)
+    const timeout = setTimeout(async () => {
+      try {
+        const page = await buscarPagina(search, 0)
+        if (cancelled || currentRequestId !== requestId.current) return
+        setEmpresas(page.data)
+        setHasMore(page.hasMore)
+      } catch (error) {
+        if (!cancelled && currentRequestId === requestId.current) {
+          addToast("error", error instanceof Error ? error.message : "Erro ao carregar empresas.")
+        }
+      } finally {
+        if (!cancelled && currentRequestId === requestId.current) setIsLoading(false)
+      }
+    }, 300)
+    return () => {
+      clearTimeout(timeout)
+      cancelled = true
+    }
+  }, [search, buscarPagina, addToast])
+
+  const carregarMais = useCallback(async () => {
+    if (isLoadingMore || !hasMore) return
+    const termo = currentSearch.current
+    const currentRequestId = requestId.current
+    setIsLoadingMore(true)
+    try {
+      const page = await buscarPagina(termo, empresas.length)
+      if (currentRequestId !== requestId.current || termo !== currentSearch.current) return
+      setEmpresas((prev) => [...prev, ...page.data])
+      setHasMore(page.hasMore)
+    } catch (error) {
+      addToast("error", error instanceof Error ? error.message : "Erro ao carregar empresas.")
+    } finally {
+      setIsLoadingMore(false)
+    }
+  }, [addToast, buscarPagina, empresas.length, hasMore, isLoadingMore])
+
   async function recarregar() {
-    const res = await fetch("/api/empresas")
-    if (res.ok) {
-      const data = await res.json()
-      setEmpresas(data)
+    const currentRequestId = ++requestId.current
+    setIsLoading(true)
+    try {
+      const page = await buscarPagina(currentSearch.current, 0)
+      if (currentRequestId !== requestId.current) return
+      setEmpresas(page.data)
+      setHasMore(page.hasMore)
+    } catch (error) {
+      addToast("error", error instanceof Error ? error.message : "Erro ao carregar empresas.")
+    } finally {
+      if (currentRequestId === requestId.current) setIsLoading(false)
     }
   }
 
@@ -99,6 +187,12 @@ export function EmpresasClient({ initialEmpresas, estados, isSuperAdmin }: Empre
           columns={columns}
           data={empresas}
           searchPlaceholder="Buscar por nome ou estado"
+          searchValue={search}
+          onSearchChange={handleSearchChange}
+          isLoading={isLoading}
+          hasMore={hasMore && !isLoading}
+          onLoadMore={carregarMais}
+          isLoadingMore={isLoadingMore}
           headerActions={headerActions}
         />
       </div>

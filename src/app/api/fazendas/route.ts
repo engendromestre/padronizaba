@@ -1,6 +1,7 @@
 import { registrarAuditoria } from "@/lib/auditoria"
 import { auth } from "@/lib/auth"
 import { filtroFazendas } from "@/lib/permissoes"
+import { parsePaginationParams, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { fazendaSchema } from "@/lib/validacoes/fazenda"
 import { headers } from "next/headers"
@@ -13,24 +14,41 @@ async function getIp() {
         ?? null
 }
 
-export async function GET() {
+export async function GET(req: Request) {
     const session = await auth()
     if (!session?.user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
 
+    const { searchParams } = new URL(req.url)
+    const pagination = parsePaginationParams(searchParams)
+    if (pagination.requested && !pagination.valid) {
+        return NextResponse.json({ error: "Parâmetros de paginação inválidos." }, { status: 400 })
+    }
+
+    const search = searchParams.get("search")?.trim() ?? ""
+    const paginada = pagination.requested || searchParams.has("search")
     const fazendas = await prisma.fazenda.findMany({
         where: {
             ...filtroFazendas(session.user),
             deletedAt: null,
+            ...(search ? {
+                OR: [
+                    { nome: { contains: search, mode: "insensitive" } },
+                    { cliente: { nomeProdutor: { contains: search, mode: "insensitive" } } },
+                    { cidade: { is: { nome: { contains: search, mode: "insensitive" } } } },
+                    { cidade: { is: { estado: { uf: { contains: search, mode: "insensitive" } } } } },
+                ],
+            } : {}),
         },
         include: {
             cliente: { select: { nomeProdutor: true } },
             cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
             _count: { select: { consultas: true } },
         },
-        orderBy: { nome: "asc" },
+        orderBy: [{ nome: "asc" }, { id: "asc" }],
+        ...(paginada ? { skip: pagination.offset, take: pagination.limit + 1 } : {}),
     })
 
-    return NextResponse.json(fazendas)
+    return NextResponse.json(paginada ? toPaginatedResponse(fazendas, pagination.limit) : fazendas)
 }
 
 export async function POST(req: Request) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
+import { parsePaginationParams, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
 import { enviarEmailConvite } from "@/lib/mailer"
 import crypto from "crypto"
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
     }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
     try {
         const session = await auth()
         if (!session?.user) {
@@ -104,10 +105,41 @@ export async function GET() {
             ? {}
             : { empresaId: session.user.empresaId! }
 
+        const { searchParams } = new URL(req.url)
+        const pagination = parsePaginationParams(searchParams)
+        if (pagination.requested && !pagination.valid) {
+            return NextResponse.json({ error: "Parâmetros de paginação inválidos." }, { status: 400 })
+        }
+
+        const search = searchParams.get("search")?.trim() ?? ""
+        const roleParam = searchParams.get("role")?.trim() ?? ""
+        const roles = ["SUPER_ADMIN", "ADMIN", "CONSULTOR", "CLIENTE"] as const
+        const role = roles.find((item) => item === roleParam)
+        const ativoParam = searchParams.get("ativo")
+        const matchingRoles = search
+            ? roles.filter((item) => item.toLowerCase().includes(search.toLowerCase()))
+            : []
+        if (roleParam && !role) {
+            return NextResponse.json({ error: "Filtro de perfil inválido." }, { status: 400 })
+        }
+        if (ativoParam && ativoParam !== "true" && ativoParam !== "false") {
+            return NextResponse.json({ error: "Filtro de status inválido." }, { status: 400 })
+        }
+        const paginada = pagination.requested || searchParams.has("search")
+            || searchParams.has("role") || searchParams.has("ativo")
         const usuarios = await prisma.user.findMany({
             where: {
                 ...filtro,
                 deletedAt: null,
+                ...(search ? {
+                    OR: [
+                        { nome: { contains: search, mode: "insensitive" } },
+                        { email: { contains: search, mode: "insensitive" } },
+                        ...(matchingRoles.length ? [{ role: { in: matchingRoles } }] : []),
+                    ],
+                } : {}),
+                ...(role ? { role } : {}),
+                ...(ativoParam === "true" || ativoParam === "false" ? { ativo: ativoParam === "true" } : {}),
             },
             select: {
                 id: true,
@@ -118,10 +150,11 @@ export async function GET() {
                 emailVerifiedAt: true,
                 createdAt: true,
             },
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+            ...(paginada ? { skip: pagination.offset, take: pagination.limit + 1 } : {}),
         })
 
-        return NextResponse.json(usuarios)
+        return NextResponse.json(paginada ? toPaginatedResponse(usuarios, pagination.limit) : usuarios)
     } catch (error) {
         console.error("Erro ao listar usuários:", error)
         return NextResponse.json({ error: "Erro interno." }, { status: 500 })

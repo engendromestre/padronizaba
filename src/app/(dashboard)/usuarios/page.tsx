@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { DEFAULT_PAGE_SIZE, toPaginatedResponse } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { UsuariosClient } from "./_components/UsuariosClient";
@@ -23,7 +24,7 @@ export default async function UsuariosPage() {
         );
     }
 
-    const users = await prisma.user.findMany({
+    const usersQuery = await prisma.user.findMany({
         where: {
             ...(session.user.role === "SUPER_ADMIN" ? {} : { empresaId: session.user.empresaId! }),
             deletedAt: null,
@@ -37,14 +38,16 @@ export default async function UsuariosPage() {
             emailVerifiedAt: true,
             createdAt: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        take: DEFAULT_PAGE_SIZE + 1,
     })
 
-    const initialUsers = users.map((user) => ({
+    const paginaInicial = toPaginatedResponse(usersQuery, DEFAULT_PAGE_SIZE)
+    const initialUsers = paginaInicial.data.map((user) => ({
         ...user,
         createdAt: user.createdAt.toISOString(),
         emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
     }));
 
-    return <UsuariosClient initialUsers={initialUsers} />;
+    return <UsuariosClient initialUsers={initialUsers} initialHasMore={paginaInicial.hasMore} />;
 }
