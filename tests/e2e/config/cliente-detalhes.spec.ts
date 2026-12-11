@@ -110,6 +110,7 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
 
     const modal = page.getByRole("dialog", { name: "Editar Cliente" })
     await expect(modal).toBeVisible()
+    await expect(modal).toHaveAttribute("aria-modal", "true")
     const salvar = modal.getByRole("button", { name: "Salvar alterações" })
     await expect(salvar).toBeVisible()
     await expect(salvar).toBeInViewport()

@@ -1,2 +1,10 @@
 export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@test.com";
 export const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "Test@12345";
+export const ADMIN_A_EMAIL = process.env.SEED_ADMIN_A_EMAIL ?? "admin-a@test.com";
+export const ADMIN_A_PASSWORD = process.env.SEED_ADMIN_A_PASSWORD ?? "Test@12345";
+export const ADMIN_B_EMAIL = process.env.SEED_ADMIN_B_EMAIL ?? "admin-b@test.com";
+export const ADMIN_B_PASSWORD = process.env.SEED_ADMIN_B_PASSWORD ?? "Test@12345";
+export const ADMIN_OTHER_EMAIL = process.env.SEED_ADMIN_OTHER_EMAIL ?? "admin-other@test.com";
+export const ADMIN_OTHER_PASSWORD = process.env.SEED_ADMIN_OTHER_PASSWORD ?? "Test@12345";
+export const CONSULTOR_EMAIL = process.env.SEED_CONSULTOR_EMAIL ?? "consultor@test.com";
+export const CONSULTOR_PASSWORD = process.env.SEED_CONSULTOR_PASSWORD ?? "Test@12345";

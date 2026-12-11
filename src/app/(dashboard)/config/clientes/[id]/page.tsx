@@ -13,13 +13,16 @@ export default async function ClienteDetalhesPage({ params }: ClienteDetalhesPag
     if (!["SUPER_ADMIN", "ADMIN"].includes(session.user.role)) redirect("/dashboard")
 
     const { id } = await params
-    const whereEmpresa = session.user.role === "ADMIN"
+    const whereEmpresaCliente = session.user.role === "ADMIN"
         ? { empresaId: session.user.empresaId ?? "" }
+        : {}
+    const whereEmpresaLista = session.user.role === "ADMIN"
+        ? { id: session.user.empresaId ?? "" }
         : {}
 
     const [cliente, estados, empresas] = await Promise.all([
         prisma.cliente.findFirst({
-            where: { id, deletedAt: null, ...whereEmpresa },
+            where: { id, deletedAt: null, ...whereEmpresaCliente },
             include: {
                 empresa: { select: { id: true, nome: true } },
                 _count: {
@@ -36,7 +39,7 @@ export default async function ClienteDetalhesPage({ params }: ClienteDetalhesPag
             select: { id: true, nome: true, uf: true },
         }),
         prisma.empresa.findMany({
-            where: { deletedAt: null, ...whereEmpresa },
+            where: { deletedAt: null, ...whereEmpresaLista },
             orderBy: { nome: "asc" },
             select: { id: true, nome: true },
         }),
