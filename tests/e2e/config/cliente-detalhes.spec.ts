@@ -39,7 +39,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes", { waitUntil: "networkidle" })
+    await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
     const linhaCliente = page.getByRole("row").filter({ hasText: "Cliente Teste" })
     await linhaCliente.getByRole("button").click()
     await page.getByRole("button", { name: /abrir cadastro e vínculos/i }).click()
@@ -87,7 +87,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
 test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
 
     const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
     await expect(secoesCliente.getByRole("link")).toHaveCount(4)
@@ -105,8 +105,10 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
-    await page.getByRole("button", { name: "Editar cliente" }).click()
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
+    const editarCliente = page.getByRole("button", { name: "Editar cliente" })
+    await expect(editarCliente).toBeVisible()
+    await editarCliente.click()
 
     const modal = page.getByRole("dialog", { name: "Editar Cliente" })
     await expect(modal).toBeVisible()
@@ -132,9 +134,10 @@ test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", asy
 
     try {
         await login(mobilePage, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await mobilePage.goto("/config/clientes", { waitUntil: "networkidle" })
+        await mobilePage.goto("/config/clientes", { waitUntil: "domcontentloaded" })
 
-        const cliente = mobilePage.getByText("Cliente Teste", { exact: true })
+        const cliente = mobilePage.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
+        await expect(cliente).toBeVisible()
         const card = cliente.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
         await card.getByRole("button").tap()
 
