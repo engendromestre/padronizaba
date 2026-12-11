@@ -5,6 +5,7 @@ import {
     ClienteOption,
     FazendaModal,
 } from "@/app/(dashboard)/config/fazendas/_components/modals/FazendaModal"
+import { Breadcrumbs } from "@/components/layout/Breadcrumbs"
 import { ToastList } from "@/components/ui/ToastList"
 import { useToast } from "@/components/ui/useToast"
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
@@ -201,15 +202,15 @@ export function ClienteDetalhesClient({
         <div className="bg-background">
             <div className="border-b border-border/60 bg-card/50 px-4 py-4">
                 <div className="mx-auto max-w-5xl">
-                    <nav aria-label="Navegação estrutural" className="mb-3 text-sm text-muted">
-                        <Link href="/config/clientes" className="hover:text-primary">
-                            Clientes
-                        </Link>
-                        <span aria-hidden="true" className="mx-2">/</span>
-                        <span aria-current="page" className="font-medium text-foreground">
-                            {cliente.nomeProdutor}
-                        </span>
-                    </nav>
+                    <Breadcrumbs
+                        className="mb-3"
+                        items={[
+                            { label: "Painel Administrativo", href: "/admin" },
+                            { label: "Configurações", href: "/config/categorias" },
+                            { label: "Clientes", href: "/config/clientes" },
+                            { label: cliente.nomeProdutor },
+                        ]}
+                    />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h1 className="text-xl font-bold text-foreground">{cliente.nomeProdutor}</h1>
