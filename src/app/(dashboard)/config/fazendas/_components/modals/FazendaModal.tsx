@@ -164,7 +164,7 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
     }
 
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl w-full max-w-md shadow-xl animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200">
                 <div className="flex items-center justify-between p-5 border-b border-border">
                     <div>

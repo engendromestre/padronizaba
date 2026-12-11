@@ -32,6 +32,9 @@ async function main() {
     const empresa = await prisma.empresa.create({
         data: { id: "empresa-test", nome: "Empresa Teste", estadoId: estado.id },
     })
+    const empresaOutra = await prisma.empresa.create({
+        data: { id: "empresa-outra-test", nome: "Outra Empresa Teste", estadoId: estado.id },
+    })
 
     // Frigorífico
     await prisma.frigorifico.create({
@@ -91,13 +94,58 @@ async function main() {
         },
     })
 
+    const senhaAdminEmpresaHash = await bcrypt.hash(
+        process.env.SEED_ADMIN_A_PASSWORD ?? "Test@12345",
+        10,
+    )
+    await prisma.user.createMany({
+        data: [
+            {
+                id: "admin-a-test",
+                nome: "Admin Empresa A",
+                email: process.env.SEED_ADMIN_A_EMAIL ?? "admin-a@test.com",
+                senhaHash: senhaAdminEmpresaHash,
+                role: "ADMIN",
+                ativo: true,
+                empresaId: empresa.id,
+                emailVerifiedAt: new Date(),
+            },
+            {
+                id: "admin-b-test",
+                nome: "Admin Empresa B",
+                email: process.env.SEED_ADMIN_B_EMAIL ?? "admin-b@test.com",
+                senhaHash: await bcrypt.hash(
+                    process.env.SEED_ADMIN_B_PASSWORD ?? "Test@12345",
+                    10,
+                ),
+                role: "ADMIN",
+                ativo: true,
+                empresaId: empresa.id,
+                emailVerifiedAt: new Date(),
+            },
+            {
+                id: "admin-outra-empresa-test",
+                nome: "Admin Outra Empresa",
+                email: process.env.SEED_ADMIN_OTHER_EMAIL ?? "admin-other@test.com",
+                senhaHash: await bcrypt.hash(
+                    process.env.SEED_ADMIN_OTHER_PASSWORD ?? "Test@12345",
+                    10,
+                ),
+                role: "ADMIN",
+                ativo: true,
+                empresaId: empresaOutra.id,
+                emailVerifiedAt: new Date(),
+            },
+        ],
+    })
+
     const senhaConsultorHash = await bcrypt.hash(process.env.SEED_CONSULTOR_PASSWORD ?? "Test@12345", 10)
 
     await prisma.user.create({
         data: {
             id: "consultor-test",
             nome: "Consultor Teste",
-            email: "consultor@test.com",
+            email: process.env.SEED_CONSULTOR_EMAIL ?? "consultor@test.com",
             senhaHash: senhaConsultorHash,
             role: "CONSULTOR",
             ativo: true,
