@@ -35,7 +35,13 @@ interface GrupoVinculado {
     groupIdWhatsapp: string
 }
 
-export function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
+export function GruposWhatsappSection({
+    clienteId,
+    onCountChange,
+}: {
+    clienteId: string
+    onCountChange?: (count: number) => void
+}) {
     const [gruposVinculados, setGruposVinculados] = useState<GrupoVinculado[]>([])
     const [gruposDisponiveis, setGruposDisponiveis] = useState<GrupoDisponivel[]>([])
     const [carregandoInicial, setCarregandoInicial] = useState(true)
@@ -58,7 +64,11 @@ export function GruposWhatsappSection({ clienteId }: { clienteId: string }) {
 
             if (idDestaChamada !== requisicaoIdRef.current) return
 
-            if (resVinculados.ok) setGruposVinculados(await resVinculados.json())
+            if (resVinculados.ok) {
+                const dados = await resVinculados.json() as GrupoVinculado[]
+                setGruposVinculados(dados)
+                onCountChange?.(dados.length)
+            }
             if (resDisponiveis.ok) setGruposDisponiveis(await resDisponiveis.json())
         } finally {
             if (mostrarLoadingInicial && idDestaChamada === requisicaoIdRef.current) {
@@ -321,11 +331,16 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
 
     return (
         <>
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl">
-                    <div className="flex items-center justify-between border-b border-border p-5">
+            <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cliente-modal-titulo"
+                    className="flex max-h-[95dvh] w-full max-w-sm flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-h-[90dvh] sm:rounded-2xl"
+                >
+                    <div className="flex shrink-0 items-center justify-between border-b border-border p-5">
                         <div>
-                            <h2 className="text-sm font-bold text-foreground">
+                            <h2 id="cliente-modal-titulo" className="text-sm font-bold text-foreground">
                                 {isEditing ? "Editar Cliente" : emEtapaVinculos ? "Vínculos do cliente" : "Novo Cliente"}
                             </h2>
                             <p className="mt-0.5 text-xs text-muted">
@@ -347,7 +362,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                     </div>
 
                     {!isEditing && (
-                        <div className="flex items-center gap-2 px-5 pt-4 text-[11px] font-bold uppercase tracking-wide">
+                        <div className="flex shrink-0 items-center gap-2 px-5 pt-4 text-[11px] font-bold uppercase tracking-wide">
                             <span className={emEtapaVinculos ? "text-muted" : "text-primary"}>1. Dados</span>
                             <span className="h-px flex-1 bg-border" />
                             <span className={emEtapaVinculos ? "text-primary" : "text-muted"}>2. Vínculos</span>
@@ -355,7 +370,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                     )}
 
                     {emEtapaVinculos ? (
-                        <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5">
+                        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] sm:pb-5">
                             <div className="rounded-xl border border-border p-4">
                                 <p className="text-xs text-muted">Cliente cadastrado</p>
                                 <p className="text-sm font-bold text-foreground">{clienteCriado.nomeProdutor}</p>
@@ -404,43 +419,45 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                             </button>
                         </div>
                     ) : (
-                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-5">
-                            <MaskedField
-                                mask="cpf-cnpj"
-                                label="CPF / CNPJ do Produtor"
-                                registration={register("documento")}
-                                error={errors.documento}
-                                placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                            />
+                        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+                                <MaskedField
+                                    mask="cpf-cnpj"
+                                    label="CPF / CNPJ do Produtor"
+                                    registration={register("documento")}
+                                    error={errors.documento}
+                                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                                />
 
-                            <Input
-                                label="Nome do Cliente"
-                                registration={register("nomeProdutor")}
-                                error={errors.nomeProdutor}
-                                placeholder="Ex: José da Silva"
-                                required
-                            />
+                                <Input
+                                    label="Nome do Cliente"
+                                    registration={register("nomeProdutor")}
+                                    error={errors.nomeProdutor}
+                                    placeholder="Ex: José da Silva"
+                                    required
+                                />
 
-                            <SelectField
-                                label="Empresa"
-                                registration={register("empresaId")}
-                                error={errors.empresaId}
-                                options={empresasOptions}
-                                placeholder="Selecione a empresa deste Cliente"
-                                required
-                            />
+                                <SelectField
+                                    label="Empresa"
+                                    registration={register("empresaId")}
+                                    error={errors.empresaId}
+                                    options={empresasOptions}
+                                    placeholder="Selecione a empresa deste Cliente"
+                                    required
+                                />
 
-                            {isEditing && cliente && (
-                                <GruposWhatsappSection clienteId={cliente.id} />
-                            )}
+                                {isEditing && cliente && (
+                                    <GruposWhatsappSection clienteId={cliente.id} />
+                                )}
 
-                            {apiError && (
-                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                                    <p className="text-xs font-bold text-primary">⚠️ {apiError}</p>
-                                </div>
-                            )}
+                                {apiError && (
+                                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                                        <p className="text-xs font-bold text-primary">⚠️ {apiError}</p>
+                                    </div>
+                                )}
+                            </div>
 
-                            <div className="flex gap-3 pt-2">
+                            <div className="flex shrink-0 gap-3 border-t border-border bg-white p-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] sm:pb-5">
                                 <button
                                     type="button"
                                     onClick={onClose}

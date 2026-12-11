@@ -29,8 +29,9 @@ export default async function ClientesPage() {
                 empresa: { select: { nome: true } },
                 _count: { // 💡 Inserido aqui para alimentar a coluna "Vínculos"
                     select: {
-                        fazendas: true,
-                        consultas: true
+                        fazendas: { where: { deletedAt: null } },
+                        grupos: { where: { grupo: { deletedAt: null } } },
+                        consultas: { where: { deletedAt: null } },
                     }
                 }
             },
@@ -45,12 +46,12 @@ export default async function ClientesPage() {
 
     const paginaInicial = toPaginatedResponse(clientesQuery, DEFAULT_PAGE_SIZE)
 
-    // Serializa garantindo que o _count e a estrutura batam 100% com o ClienteItem
+    // Serializa as datas para o componente cliente.
     const clientesSerializados = paginaInicial.data.map(cliente => ({
         ...cliente,
         createdAt: cliente.createdAt.toISOString(),
         updatedAt: cliente.updatedAt.toISOString(),
-        _count: cliente._count ?? { fazendas: 0, consultas: 0 } // Fallback seguro para o TypeScript
+        _count: cliente._count ?? { fazendas: 0, grupos: 0, consultas: 0 }
     }))
 
     return (

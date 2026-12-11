@@ -151,6 +151,7 @@ export function DataTableActionMenu({
         style={{ touchAction: "none" }}
       />
       <div
+        ref={menuRef}
         onClick={(e) => e.stopPropagation()}
         className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl border-t border-gray-100 shadow-2xl z-9999 p-5 pb-8 space-y-4 animate-in slide-in-from-bottom duration-300 outline-none"
       >

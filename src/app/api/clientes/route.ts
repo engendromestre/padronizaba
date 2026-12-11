@@ -42,8 +42,9 @@ export async function GET(req: Request) {
             empresa: { select: { nome: true } },
             _count: {
                 select: {
-                    fazendas: true,
-                    consultas: true
+                    fazendas: { where: { deletedAt: null } },
+                    grupos: { where: { grupo: { deletedAt: null } } },
+                    consultas: { where: { deletedAt: null } },
                 }
             }
         },
@@ -106,7 +107,13 @@ export async function POST(req: Request) {
         },
         include: {
             empresa: { select: { nome: true } },
-            _count: { select: { fazendas: true, consultas: true } }
+            _count: {
+                select: {
+                    fazendas: { where: { deletedAt: null } },
+                    grupos: { where: { grupo: { deletedAt: null } } },
+                    consultas: { where: { deletedAt: null } },
+                },
+            }
         }
     })
 
