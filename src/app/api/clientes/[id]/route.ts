@@ -90,7 +90,13 @@ export async function PUT(
             },
             include: {
                 empresa: { select: { nome: true } },
-                _count: { select: { fazendas: true, consultas: true } }
+                _count: {
+                    select: {
+                        fazendas: { where: { deletedAt: null } },
+                        grupos: { where: { grupo: { deletedAt: null } } },
+                        consultas: { where: { deletedAt: null } },
+                    },
+                }
             }
         })
 

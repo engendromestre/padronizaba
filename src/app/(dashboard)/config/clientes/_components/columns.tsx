@@ -1,7 +1,7 @@
 "use client"
 
 import { DataTableActionMenu } from "@/components/data-table/DataTableActionMenu"
-import { Network } from "lucide-react"
+import { ClipboardList, MapPin, MessagesSquare, Network } from "lucide-react"
 import { ColumnDef } from "@tanstack/react-table"
 
 export interface ClienteItem {
@@ -12,7 +12,7 @@ export interface ClienteItem {
     empresaId: string
     createdAt: Date | string
     empresa?: { nome: string }
-    _count?: { fazendas: number; consultas: number }
+    _count?: { fazendas: number; grupos: number; consultas: number }
 }
 
 interface ColumnActions {
@@ -54,11 +54,18 @@ export function createColumns({ onView, onEdit, onDelete }: ColumnActions): Colu
             id: "vinculos",
             header: "Vínculos",
             cell: ({ row }) => {
-                const contagem = row.original._count || { fazendas: 0, consultas: 0 };
+                const contagem = row.original._count || { fazendas: 0, grupos: 0, consultas: 0 };
                 return (
-                    <div className="flex gap-3 text-xs text-muted">
-                        <span>{contagem.fazendas ?? 0} fazenda(s)</span>
-                        <span>{contagem.consultas ?? 0} consulta(s)</span>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                        <span className="inline-flex items-center gap-1">
+                            <MapPin size={13} /> {contagem.fazendas ?? 0} fazenda(s)
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <MessagesSquare size={13} /> {contagem.grupos ?? 0} grupo(s)
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                            <ClipboardList size={13} /> {contagem.consultas ?? 0} consulta(s)
+                        </span>
                     </div>
                 )
             },
@@ -70,7 +77,7 @@ export function createColumns({ onView, onEdit, onDelete }: ColumnActions): Colu
                 <div className="text-right pr-2">
                     <DataTableActionMenu
                         onView={() => onView(row.original)}
-                        viewLabel="Gerenciar fazendas e grupos"
+                        viewLabel="Abrir cadastro e vínculos"
                         viewIcon={Network}
                         onEdit={() => onEdit(row.original)}
                         onDelete={() => onDelete(row.original)}

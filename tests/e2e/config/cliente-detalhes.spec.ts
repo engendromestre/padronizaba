@@ -5,6 +5,8 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../../fixtures/credenciais"
 let grupoVinculoId: string | undefined
 let fazendaId: string | undefined
 
+test.setTimeout(120_000)
+
 test.afterEach(async ({ page }) => {
     const api = page.context().request
 
@@ -23,7 +25,7 @@ test.afterEach(async ({ page }) => {
     }
 })
 
-test("gerencia fazendas e grupos a partir dos detalhes do cliente", async ({ page }) => {
+test("abre a página do cliente e gerencia fazendas, grupos e consultas", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
 
     const api = page.context().request
@@ -40,15 +42,20 @@ test("gerencia fazendas e grupos a partir dos detalhes do cliente", async ({ pag
     await page.goto("/config/clientes", { waitUntil: "networkidle" })
     const linhaCliente = page.getByRole("row").filter({ hasText: "Cliente Teste" })
     await linhaCliente.getByRole("button").click()
-    await page.getByRole("button", { name: /gerenciar fazendas e grupos/i }).click()
+    await page.getByRole("button", { name: /abrir cadastro e vínculos/i }).click()
 
-    const detalhes = page.getByRole("dialog", { name: /cliente teste/i })
-    await expect(detalhes).toBeVisible()
-    await expect(detalhes.getByText("Carregando grupos...")).toBeHidden({ timeout: 15000 })
-    await expect(detalhes.getByText("Grupo da tela de detalhes")).toBeVisible()
-    await expect(detalhes.getByRole("heading", { name: "Fazendas" })).toBeVisible()
+    await expect(page).toHaveURL(/\/config\/clientes\/cliente-test$/)
+    await expect(page.getByRole("heading", { name: "Cliente Teste" })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Clientes" })).toBeVisible()
 
-    await detalhes.getByRole("button", { name: /nova fazenda/i }).click()
+    const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
+    await secoesCliente.getByRole("link", { name: /Grupos de WhatsApp/ }).click()
+    await expect(page.getByText("Carregando grupos...")).toBeHidden({ timeout: 15000 })
+    await expect(page.getByText("Grupo da tela de detalhes")).toBeVisible()
+
+    await secoesCliente.getByRole("link", { name: /^Fazendas/ }).click()
+    await expect(page.getByRole("heading", { name: "Fazendas" })).toBeVisible()
+    await page.getByRole("button", { name: /nova fazenda/i }).click()
     await expect(page.getByRole("heading", { name: "Nova Fazenda" })).toBeVisible()
 
     const nomeFazenda = `Fazenda pelo detalhe ${Date.now()}`
@@ -69,7 +76,73 @@ test("gerencia fazendas e grupos a partir dos detalhes do cliente", async ({ pag
     expect(fazendaCriadaResponse.status()).toBe(201)
     fazendaId = (await fazendaCriadaResponse.json() as { id: string }).id
 
-    await expect(detalhes.getByText(nomeFazenda)).toBeVisible()
-    const fazendaCriada = detalhes.getByRole("listitem").filter({ hasText: nomeFazenda })
+    await expect(page.getByText(nomeFazenda)).toBeVisible()
+    const fazendaCriada = page.getByRole("listitem").filter({ hasText: nomeFazenda })
     await expect(fazendaCriada.getByText("Salvador / BA")).toBeVisible()
+
+    await secoesCliente.getByRole("link", { name: /^Consultas/ }).click()
+    await expect(page.getByText("Nenhuma consulta registrada para este cliente.")).toBeVisible()
+})
+
+test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+
+    const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
+    await expect(secoesCliente.getByRole("link")).toHaveCount(4)
+    await expect(secoesCliente.getByRole("link", { name: "Resumo" })).toBeVisible()
+    await expect(secoesCliente.getByRole("link", { name: /Fazendas/ })).toBeVisible()
+    await expect(secoesCliente.getByRole("link", { name: /Grupos de WhatsApp/ })).toBeVisible()
+    await expect(secoesCliente.getByRole("link", { name: /Consultas/ })).toBeVisible()
+    await expect.poll(() => secoesCliente.evaluate((nav) => nav.scrollWidth - nav.clientWidth))
+        .toBeLessThanOrEqual(1)
+})
+
+test("mantém as ações do modal de cliente acima do rodapé em viewport mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+    await page.route("**/api/evolution/grupos", (route) =>
+        route.fulfill({ json: [] })
+    )
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+    await page.getByRole("button", { name: "Editar cliente" }).click()
+
+    const modal = page.getByRole("dialog", { name: "Editar Cliente" })
+    await expect(modal).toBeVisible()
+    await expect(modal).toHaveAttribute("aria-modal", "true")
+    const salvar = modal.getByRole("button", { name: "Salvar alterações" })
+    await expect(salvar).toBeVisible()
+    await expect(salvar).toBeInViewport()
+
+    const [modalZIndex, navegacaoZIndex] = await Promise.all([
+        modal.evaluate((element) => getComputedStyle(element.parentElement!).zIndex),
+        page.locator("nav.fixed.bottom-0").evaluate((element) => getComputedStyle(element).zIndex),
+    ])
+    expect(Number(modalZIndex)).toBeGreaterThan(Number(navegacaoZIndex))
+})
+
+test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", async ({ browser }) => {
+    const context = await browser.newContext({
+        viewport: { width: 375, height: 667 },
+        isMobile: true,
+        hasTouch: true,
+    })
+    const mobilePage = await context.newPage()
+
+    try {
+        await login(mobilePage, ADMIN_EMAIL, ADMIN_PASSWORD)
+        await mobilePage.goto("/config/clientes", { waitUntil: "networkidle" })
+
+        const cliente = mobilePage.getByText("Cliente Teste", { exact: true })
+        const card = cliente.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
+        await card.getByRole("button").tap()
+
+        const abrirDetalhes = mobilePage.getByRole("button", { name: "Abrir cadastro e vínculos" })
+        await expect(abrirDetalhes).toBeVisible()
+        await abrirDetalhes.tap()
+        await expect(mobilePage).toHaveURL(/\/config\/clientes\/cliente-test$/)
+    } finally {
+        await context.close()
+    }
 })

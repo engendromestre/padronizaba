@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ClienteItem, createColumns } from "./columns"
 import { ClienteModal } from "./modals/ClienteModal"
-import { ClienteDetalhesModal } from "./modals/ClienteDetalhesModal"
 
 interface ClientesPage {
     data: ClienteItem[]
@@ -40,7 +39,6 @@ export function ClientesClient({ initialClientes, initialHasMore, empresas, isSu
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [modalOpen, setModalOpen] = useState(false)
     const [clienteSelecionado, setClienteSelecionado] = useState<ClienteItem | null>(null)
-    const [clienteDetalhes, setClienteDetalhes] = useState<ClienteItem | null>(null)
     const [confirmDelete, setConfirmDelete] = useState<ClienteItem | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
     const requestId = useRef(0)
@@ -137,8 +135,8 @@ export function ClientesClient({ initialClientes, initialHasMore, empresas, isSu
     }, [])
 
     const handleView = useCallback((cliente: ClienteItem) => {
-        setClienteDetalhes(cliente)
-    }, [])
+        router.push(`/config/clientes/${cliente.id}`)
+    }, [router])
 
     const handleDelete = useCallback((cliente: ClienteItem) => {
         setConfirmDelete(cliente)
@@ -219,18 +217,6 @@ export function ClientesClient({ initialClientes, initialHasMore, empresas, isSu
                         addToast("success", clienteSelecionado ? "Cliente atualizado!" : "Cliente cadastrado!")
                         await recarregar()
                         router.refresh()
-                    }}
-                />
-            )}
-
-            {clienteDetalhes && (
-                <ClienteDetalhesModal
-                    cliente={clienteDetalhes}
-                    clientes={clientes}
-                    onClose={() => setClienteDetalhes(null)}
-                    onEdit={() => {
-                        setClienteDetalhes(null)
-                        handleEdit(clienteDetalhes)
                     }}
                 />
             )}
