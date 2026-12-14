@@ -105,7 +105,8 @@ test("sugere clientes com nome semelhante e diferencia documento de possível ho
     expect(response.status()).toBe(200)
     await expect(page.getByText(`CPF/CNPJ: ${documentos[0]}`)).toBeVisible()
     await expect(page.getByText(`CPF/CNPJ: ${documentos[1]}`)).toBeVisible()
-    await expect(page.getByText("Documento não comparável")).toHaveCount(2)
+    await expect(page.getByText("Documento não cadastrado")).toHaveCount(2)
+    await expect(page.getByRole("link", { name: "Ver cadastro" })).toHaveCount(0)
 
     await page.getByPlaceholder("000.000.000-00 ou 00.000.000/0000-00").fill(documentos[0])
     await expect(page.getByText("Documento já cadastrado")).toBeVisible()

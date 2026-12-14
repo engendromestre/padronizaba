@@ -4,7 +4,6 @@ import { Input, SelectField, SubmitButton } from "@/components/ui/form"
 import { ClienteForm, ClienteFormInput, clienteSchema, normalizarDocumentoCliente } from "@/lib/validacoes/cliente"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Building2, Plus, RefreshCw, Trash2, X } from "lucide-react"
-import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { ClienteItem } from "../columns"
@@ -582,16 +581,10 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                                                                             </span>
                                                                         ) : documentoNaoComparavel ? (
                                                                             <span className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-700">
-                                                                                Documento não comparável
+                                                                                Documento não cadastrado
                                                                             </span>
                                                                         ) : null}
                                                                     </div>
-                                                                    <Link
-                                                                        href={`/config/clientes/${sugestao.id}`}
-                                                                        className="mt-2 inline-flex min-h-8 items-center text-xs font-semibold text-primary hover:underline"
-                                                                    >
-                                                                        Ver cadastro
-                                                                    </Link>
                                                                 </li>
                                                             )
                                                         })}
