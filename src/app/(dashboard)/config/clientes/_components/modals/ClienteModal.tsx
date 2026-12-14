@@ -4,8 +4,9 @@ import { Input, SelectField, SubmitButton } from "@/components/ui/form"
 import { ClienteForm, ClienteFormInput, clienteSchema, normalizarDocumentoCliente } from "@/lib/validacoes/cliente"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Building2, Plus, RefreshCw, Trash2, X } from "lucide-react"
+import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { ClienteItem } from "../columns"
 import { MaskedField } from "@/components/ui/form/MaskedInput"
 import { FazendaItem } from "@/app/(dashboard)/config/fazendas/_components/columns"
@@ -33,6 +34,21 @@ interface GrupoVinculado {
     id: string
     nomeGrupo: string
     groupIdWhatsapp: string
+}
+
+interface ClienteSugestao {
+    id: string
+    nomeProdutor: string
+    documento: string | null
+    ativo: boolean
+    empresa: { nome: string }
+}
+
+interface BuscaSugestoes {
+    chave: string
+    estado: "carregando" | "concluido" | "erro"
+    clientes: ClienteSugestao[]
+    erro?: string
 }
 
 export function GruposWhatsappSection({
@@ -239,34 +255,94 @@ interface EstadoOption {
 
 export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteModalProps) {
     const isEditing = !!cliente
+    const empresaPadraoId = empresas.length === 1 ? empresas[0].id : ""
     const [apiError, setApiError] = useState<string | null>(null)
     const [etapa, setEtapa] = useState<"dados" | "vinculos">("dados")
     const [clienteCriado, setClienteCriado] = useState<ClienteItem | null>(null)
     const [fazendas, setFazendas] = useState<FazendaItem[]>([])
     const [estados, setEstados] = useState<EstadoOption[]>([])
     const [fazendaModalAberta, setFazendaModalAberta] = useState(false)
+    const [buscaSugestoes, setBuscaSugestoes] = useState<BuscaSugestoes | null>(null)
 
     const {
         register,
         handleSubmit,
+        control,
         formState: { errors, isSubmitting },
         reset,
     } = useForm<ClienteFormInput, unknown, ClienteForm>({
         resolver: zodResolver(clienteSchema),
         defaultValues: {
             nomeProdutor: cliente?.nomeProdutor ?? "",
-            empresaId: cliente?.empresaId ?? "",
+            empresaId: cliente?.empresaId ?? empresaPadraoId,
             documento: cliente?.documento ?? "",
         },
     })
 
+    const nomeProdutor = useWatch({ control, name: "nomeProdutor" }) ?? ""
+    const empresaIdAtual = useWatch({ control, name: "empresaId" }) ?? ""
+    const documentoAtual = normalizarDocumentoCliente(useWatch({ control, name: "documento" }))
+    const nomeBusca = nomeProdutor.trim()
+    const chaveBusca = JSON.stringify([nomeBusca.toLocaleLowerCase(), empresaIdAtual])
+    const estadoSugestoes = buscaSugestoes?.chave === chaveBusca ? buscaSugestoes : null
+
     useEffect(() => {
         reset({
             nomeProdutor: cliente?.nomeProdutor ?? "",
-            empresaId: cliente?.empresaId ?? "",
+            empresaId: cliente?.empresaId ?? empresaPadraoId,
             documento: cliente?.documento ?? "",
         })
-    }, [cliente, reset])
+    }, [cliente, empresaPadraoId, reset])
+
+    useEffect(() => {
+        if (isEditing || etapa !== "dados" || nomeBusca.length < 2) return
+
+        const controller = new AbortController()
+        const timeout = setTimeout(async () => {
+            setBuscaSugestoes({
+                chave: chaveBusca,
+                estado: "carregando",
+                clientes: [],
+            })
+
+            try {
+                const params = new URLSearchParams({ nome: nomeBusca })
+                if (empresaIdAtual) params.set("empresaId", empresaIdAtual)
+                const response = await fetch(`/api/clientes/sugestoes?${params}`, {
+                    signal: controller.signal,
+                })
+                const json = await response.json()
+
+                if (!response.ok) {
+                    throw new Error(json.error ?? "Não foi possível buscar clientes semelhantes.")
+                }
+                if (!Array.isArray(json)) {
+                    throw new Error("Resposta inesperada ao buscar clientes semelhantes.")
+                }
+
+                setBuscaSugestoes({
+                    chave: chaveBusca,
+                    estado: "concluido",
+                    clientes: json as ClienteSugestao[],
+                })
+            } catch (error) {
+                if (controller.signal.aborted) return
+                setBuscaSugestoes({
+                    chave: chaveBusca,
+                    estado: "erro",
+                    clientes: [],
+                    erro: error instanceof Error
+                        ? error.message
+                        : "Erro de conexão ao buscar clientes semelhantes.",
+                })
+            }
+        }, 300)
+
+        return () => {
+            clearTimeout(timeout)
+            controller.abort()
+        }
+    }, [empresaIdAtual, etapa, isEditing, chaveBusca, nomeBusca])
 
     const carregarVinculos = useCallback(async (clienteId: string) => {
         const [resFazendas, resEstados] = await Promise.all([
@@ -434,8 +510,102 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                                     registration={register("nomeProdutor")}
                                     error={errors.nomeProdutor}
                                     placeholder="Ex: José da Silva"
+                                    autoComplete="off"
                                     required
                                 />
+
+                                {!isEditing && nomeBusca.length >= 2 && (
+                                    <div aria-live="polite" className="-mt-2 space-y-2">
+                                        {!empresaIdAtual && (
+                                            <p className="text-xs text-muted">
+                                                Buscando sugestões em todas as empresas. Selecione uma empresa para limitar a busca.
+                                            </p>
+                                        )}
+                                        {estadoSugestoes?.estado === "carregando" && (
+                                            <p className="text-xs text-muted">Buscando clientes semelhantes...</p>
+                                        )}
+                                        {estadoSugestoes?.estado === "erro" && (
+                                            <p role="alert" className="text-xs font-medium text-primary">
+                                                {estadoSugestoes.erro}
+                                            </p>
+                                        )}
+                                        {estadoSugestoes?.estado === "concluido" &&
+                                            estadoSugestoes.clientes.length > 0 && (
+                                                <section className="rounded-xl border border-amber-300 bg-amber-50/70 p-3">
+                                                    <p className="text-xs font-bold text-amber-900">
+                                                        Encontramos clientes com nome semelhante
+                                                    </p>
+                                                    <p className="mt-1 text-[11px] text-amber-800">
+                                                        Confira o documento para identificar se é o mesmo cliente ou um homônimo.
+                                                    </p>
+                                                    <ul className="mt-2 space-y-2">
+                                                        {estadoSugestoes.clientes.map((sugestao) => {
+                                                            const mesmoDocumento = Boolean(
+                                                                documentoAtual &&
+                                                                sugestao.documento === documentoAtual,
+                                                            )
+                                                            const documentosDiferentes = Boolean(
+                                                                documentoAtual &&
+                                                                sugestao.documento &&
+                                                                sugestao.documento !== documentoAtual,
+                                                            )
+                                                            const documentoNaoComparavel = !mesmoDocumento &&
+                                                                !documentosDiferentes
+
+                                                            return (
+                                                                <li
+                                                                    key={sugestao.id}
+                                                                    className="rounded-lg border border-amber-200 bg-white p-2.5"
+                                                                >
+                                                                    <div className="flex items-start justify-between gap-2">
+                                                                        <div className="min-w-0">
+                                                                            <p className="break-words text-xs font-semibold text-foreground">
+                                                                                {sugestao.nomeProdutor}
+                                                                            </p>
+                                                                            <p className="mt-0.5 text-[11px] text-muted">
+                                                                                {sugestao.empresa.nome}
+                                                                                {" · "}
+                                                                                {sugestao.documento
+                                                                                    ? `CPF/CNPJ: ${sugestao.documento}`
+                                                                                    : "Sem documento cadastrado"}
+                                                                                {" · "}
+                                                                                {sugestao.ativo ? "Ativo" : "Inativo"}
+                                                                            </p>
+                                                                        </div>
+                                                                        {mesmoDocumento ? (
+                                                                            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">
+                                                                                Documento já cadastrado
+                                                                            </span>
+                                                                        ) : documentosDiferentes ? (
+                                                                            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">
+                                                                                Possível homônimo
+                                                                            </span>
+                                                                        ) : documentoNaoComparavel ? (
+                                                                            <span className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold text-gray-700">
+                                                                                Documento não comparável
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    <Link
+                                                                        href={`/config/clientes/${sugestao.id}`}
+                                                                        className="mt-2 inline-flex min-h-8 items-center text-xs font-semibold text-primary hover:underline"
+                                                                    >
+                                                                        Ver cadastro
+                                                                    </Link>
+                                                                </li>
+                                                            )
+                                                        })}
+                                                    </ul>
+                                                </section>
+                                            )}
+                                        {estadoSugestoes?.estado === "concluido" &&
+                                            estadoSugestoes.clientes.length === 0 && (
+                                                <p className="text-xs text-muted">
+                                                    Nenhum cliente com nome semelhante encontrado.
+                                                </p>
+                                            )}
+                                    </div>
+                                )}
 
                                 <SelectField
                                     label="Empresa"
