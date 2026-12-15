@@ -40,13 +40,18 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
         route.fulfill({ json: [] })
     )
     await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+    await page.getByPlaceholder("Buscar produtor...").fill("Cliente Teste")
     const linhaCliente = page.getByRole("row").filter({ hasText: "Cliente Teste" })
+    await expect(linhaCliente).toBeVisible()
     await linhaCliente.getByRole("button").click()
     await page.getByRole("button", { name: /abrir cadastro e vínculos/i }).click()
 
     await expect(page).toHaveURL(/\/config\/clientes\/cliente-test$/)
     await expect(page.getByRole("heading", { name: "Cliente Teste" })).toBeVisible()
-    await expect(page.getByRole("link", { name: "Clientes" })).toBeVisible()
+    await expect(
+        page.getByRole("navigation", { name: "Navegação estrutural" })
+            .getByRole("link", { name: "Clientes" }),
+    ).toBeVisible()
 
     const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
     await secoesCliente.getByRole("link", { name: /Grupos de WhatsApp/ }).click()

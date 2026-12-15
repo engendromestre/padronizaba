@@ -39,6 +39,7 @@ export default async function ClientesPage() {
             take: DEFAULT_PAGE_SIZE + 1,
         }),
         prisma.empresa.findMany({
+            where: isSuperAdmin ? undefined : { id: session.user.empresaId ?? "" },
             orderBy: { nome: "asc" },
             select: { id: true, nome: true },
         }),
