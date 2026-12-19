@@ -196,7 +196,7 @@ export function ClientesClient({ initialClientes, initialHasMore, empresas, isSu
                 <DataTable
                     columns={columns}
                     data={clientes}
-                    searchPlaceholder="Buscar produtor..."
+                    searchPlaceholder="Buscar cliente..."
                     searchValue={search}
                     onSearchChange={handleSearchChange}
                     isLoading={isLoading}
