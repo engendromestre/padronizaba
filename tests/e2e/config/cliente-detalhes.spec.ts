@@ -40,7 +40,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
         route.fulfill({ json: [] })
     )
     await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
-    await page.getByPlaceholder("Buscar produtor...").fill("Cliente Teste")
+    await page.getByPlaceholder("...").fill("Cliente Teste")
     const linhaCliente = page.getByRole("row").filter({ hasText: "Cliente Teste" })
     await expect(linhaCliente).toBeVisible()
     await linhaCliente.getByRole("button").click()

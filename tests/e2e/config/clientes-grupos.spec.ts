@@ -1,6 +1,84 @@
+import { PrismaClient } from "@/generated/prisma/client"
+import { PrismaPg } from "@prisma/adapter-pg"
 import { expect, test } from "@playwright/test"
+import { Pool } from "pg"
 import { login } from "../../fixtures/auth"
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../../fixtures/credenciais"
+import { assertTestDatabase } from "../../db-helpers"
+
+let prisma: PrismaClient
+
+test.beforeAll(async () => {
+    assertTestDatabase()
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+    prisma = new PrismaClient({ adapter: new PrismaPg(pool) })
+})
+
+test.afterAll(async () => {
+    await prisma.$disconnect()
+})
+
+test("vincula vários clientes a um grupo em lote sem duplicar relações", async ({ page }) => {
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+    const groupIdWhatsapp = `grupo-lote-e2e-${Date.now()}`
+    await prisma.evolutionGrupoCache.create({
+        data: {
+            groupIdWhatsapp,
+            nomeGrupo: "Grupo em lote E2E",
+            visivelParaVinculo: true,
+        },
+    })
+
+    try {
+        const api = page.context().request
+        const idsClientes = ["cliente-test", "cliente-parceiro-test"]
+        const params = new URLSearchParams({
+            groupIdWhatsapp,
+            limit: "20",
+            offset: "0",
+        })
+
+        const listagemInicial = await api.get(`/api/grupos/vinculos?${params}`)
+        expect(listagemInicial.ok()).toBeTruthy()
+        const clientesIniciais = await listagemInicial.json() as {
+            data: { id: string; vinculado: boolean }[]
+        }
+        expect(clientesIniciais.data.filter((cliente) => idsClientes.includes(cliente.id) && !cliente.vinculado))
+            .toHaveLength(idsClientes.length)
+
+        await page.goto("/config/grupos-whatsapp", { waitUntil: "domcontentloaded" })
+        await page.getByPlaceholder("Buscar grupo...").fill("Grupo em lote E2E")
+        await expect(page.getByText("Grupo em lote E2E", { exact: true })).toBeVisible()
+        await page.getByRole("button", { name: "Vincular clientes" }).click()
+
+        const dialog = page.getByRole("dialog")
+        await expect(dialog.getByRole("button", { name: "Selecionar clientes desta página" })).toBeVisible()
+        await dialog.getByRole("button", { name: "Selecionar clientes desta página" }).click()
+        await dialog.getByRole("button", { name: "Vincular 2 clientes" }).click()
+        await expect(dialog).toBeHidden()
+        await expect(page.getByText("2 clientes vinculados com sucesso.")).toBeVisible()
+
+        const segundoVinculo = await api.post("/api/grupos/vinculos", {
+            data: { groupIdWhatsapp, clientIds: idsClientes },
+        })
+        expect(segundoVinculo.status()).toBe(200)
+        expect(await segundoVinculo.json()).toEqual({ createdCount: 0, alreadyLinkedCount: 2 })
+
+        const listagemAtualizada = await api.get(`/api/grupos/vinculos?${params}`)
+        const clientesAtualizados = await listagemAtualizada.json() as {
+            data: { id: string; vinculado: boolean }[]
+        }
+        expect(clientesAtualizados.data.filter((cliente) => idsClientes.includes(cliente.id) && cliente.vinculado))
+            .toHaveLength(idsClientes.length)
+    } finally {
+        await prisma.clienteGrupo.deleteMany({
+            where: { grupo: { groupIdWhatsapp } },
+        })
+        await prisma.grupoWhatsapp.deleteMany({ where: { groupIdWhatsapp } })
+        await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp } })
+    }
+})
 
 test("permite vincular o mesmo grupo a mais de um cliente", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)

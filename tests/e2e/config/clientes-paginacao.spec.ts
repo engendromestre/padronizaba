@@ -69,7 +69,7 @@ test("carrega clientes em páginas e pesquisa no servidor", async ({ page }) => 
     await page.getByRole("button", { name: /carregar mais resultados/i }).click()
     await expect(page.getByRole("row").filter({ hasText: nomes[20] })).toBeVisible()
 
-    const busca = page.getByPlaceholder("Buscar produtor...")
+    const busca = page.getByPlaceholder("Buscar cliente...")
     await busca.fill(nomes[20])
     await expect(page.getByRole("row").filter({ hasText: nomes[20] })).toBeVisible()
     await expect(page.getByRole("button", { name: /carregar mais resultados/i })).toHaveCount(0)
