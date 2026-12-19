@@ -2,8 +2,9 @@
 "use client"
 
 import { PageHeader } from "@/components/layout/PageHeader"
-import { RefreshCw } from "lucide-react"
+import { RefreshCw, UserPlus } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { VincularClientesModal } from "./VincularClientesModal"
 
 interface GrupoCache {
     id: string
@@ -34,7 +35,9 @@ export function GruposWhatsappCurador() {
     const [segundosRestantes, setSegundosRestantes] = useState(0)
     const [busca, setBusca] = useState("")
     const [erro, setErro] = useState<string | null>(null)
+    const [feedback, setFeedback] = useState<string | null>(null)
     const [salvandoIds, setSalvandoIds] = useState<Set<string>>(new Set())
+    const [grupoParaVincular, setGrupoParaVincular] = useState<GrupoCache | null>(null)
     const [aba, setAba] = useState<"habilitados" | "todos">("habilitados")
     const requestId = useRef(0)
     const offsetRef = useRef(0)
@@ -165,6 +168,20 @@ export function GruposWhatsappCurador() {
         }
     }
 
+    function concluirVinculos(createdCount: number, alreadyLinkedCount: number) {
+        if (grupoParaVincular && createdCount > 0) {
+            setGrupos((atuais) => atuais.map((grupo) => (
+                grupo.groupIdWhatsapp === grupoParaVincular.groupIdWhatsapp
+                    ? { ...grupo, totalVinculos: grupo.totalVinculos + createdCount }
+                    : grupo
+            )))
+        }
+        setFeedback(createdCount > 0
+            ? `${createdCount} cliente${createdCount === 1 ? "" : "s"} vinculado${createdCount === 1 ? "" : "s"} com sucesso${alreadyLinkedCount > 0 ? `; ${alreadyLinkedCount} já tinha${alreadyLinkedCount === 1 ? "" : "m"} este grupo` : ""}.`
+            : "Todos os clientes selecionados já tinham este grupo.")
+        setGrupoParaVincular(null)
+    }
+
     return (
         <div className="bg-background">
             <PageHeader
@@ -232,6 +249,19 @@ export function GruposWhatsappCurador() {
                     </div>
                 )}
 
+                {feedback && (
+                    <div className="flex items-center justify-between gap-3 p-3 bg-primary/5 border border-primary/20 rounded-xl">
+                        <p className="text-sm text-primary">{feedback}</p>
+                        <button
+                            type="button"
+                            onClick={() => setFeedback(null)}
+                            className="text-xs font-semibold text-primary hover:underline"
+                        >
+                            Fechar
+                        </button>
+                    </div>
+                )}
+
                 {sincronizacaoEmAndamento && (
                     <div className="flex items-center gap-3 p-3 bg-primary/5 border border-primary/20 rounded-xl">
                         <RefreshCw size={16} className="text-primary animate-spin shrink-0" />
@@ -249,30 +279,45 @@ export function GruposWhatsappCurador() {
                 ) : (
                     <div className="space-y-1.5">
                         {grupos.map((g) => (
-                            <label
+                            <div
                                 key={g.id}
-                                className="flex items-center gap-3 p-3 rounded-xl border border-border hover:bg-muted/5 cursor-pointer transition-all"
+                                className="flex items-center gap-3 rounded-xl border border-border p-3 transition-all hover:bg-muted/5"
                             >
-                                <input
-                                    type="checkbox"
-                                    checked={g.visivelParaVinculo ?? false}
-                                    disabled={salvandoIds.has(g.id)}
-                                    onChange={() =>
-                                        alternar(g.id, g.visivelParaVinculo ?? false)
-                                    }
-                                    className="w-4 h-4 rounded accent-primary cursor-pointer"
-                                />
+                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={g.visivelParaVinculo ?? false}
+                                        disabled={salvandoIds.has(g.id)}
+                                        onChange={() =>
+                                            alternar(g.id, g.visivelParaVinculo ?? false)
+                                        }
+                                        className="h-4 w-4 shrink-0 rounded accent-primary"
+                                    />
 
-                                <span className="text-sm font-medium text-foreground flex-1">
-                                    {g.nomeGrupo}
-                                </span>
+                                    <span className="truncate text-sm font-medium text-foreground">
+                                        {g.nomeGrupo}
+                                    </span>
+                                </label>
 
                                 {g.totalVinculos > 0 && (
-                                    <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                    <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                                         {g.totalVinculos} cliente{g.totalVinculos > 1 ? "s" : ""}
                                     </span>
                                 )}
-                            </label>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setFeedback(null)
+                                        setGrupoParaVincular(g)
+                                    }}
+                                    disabled={!g.visivelParaVinculo}
+                                    title={!g.visivelParaVinculo ? "Habilite este grupo para permitir vínculos." : undefined}
+                                    className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-muted/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <UserPlus size={14} />
+                                    <span className="hidden sm:inline">Vincular clientes</span>
+                                </button>
+                            </div>
                         ))}
                         {grupos.length === 0 && (
                             <p className="text-sm text-muted text-center py-8">Nenhum grupo encontrado.</p>
@@ -290,6 +335,14 @@ export function GruposWhatsappCurador() {
                     </div>
                 )}
             </div>
+
+            {grupoParaVincular && (
+                <VincularClientesModal
+                    grupo={grupoParaVincular}
+                    onClose={() => setGrupoParaVincular(null)}
+                    onSuccess={concluirVinculos}
+                />
+            )}
         </div>
     )
 }
