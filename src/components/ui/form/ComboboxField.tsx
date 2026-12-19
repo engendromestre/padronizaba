@@ -65,6 +65,31 @@ export function ComboboxField({
         return () => document.removeEventListener("mousedown", handleClickOutside)
     }, [])
 
+    useEffect(() => {
+        if (!aberto) return
+
+        const mobile = window.matchMedia("(max-width: 639px)").matches
+        if (!mobile) return
+
+        const overflowAnterior = document.body.style.overflow
+        document.body.style.overflow = "hidden"
+        return () => {
+            document.body.style.overflow = overflowAnterior
+        }
+    }, [aberto])
+
+    useEffect(() => {
+        if (!aberto) return
+        function fecharComEscape(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setAberto(false)
+                setBusca("")
+            }
+        }
+        document.addEventListener("keydown", fecharComEscape)
+        return () => document.removeEventListener("keydown", fecharComEscape)
+    }, [aberto])
+
     function selecionar(optValue: string) {
         onChange(optValue)
         setAberto(false)
@@ -82,6 +107,8 @@ export function ComboboxField({
                 <div
                     role="button"
                     tabIndex={0}
+                    aria-haspopup="dialog"
+                    aria-expanded={aberto}
                     onClick={() => setAberto((prev) => !prev)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -111,20 +138,44 @@ export function ComboboxField({
                 </div>
 
                 {aberto && (
-                    <div className="absolute z-20 mt-1.5 w-full bg-card border border-border rounded-xl shadow-lg overflow-hidden">
-                        <div className="relative p-2 border-b border-border">
-                            <Search size={13} className="absolute left-5 top-1/2 -translate-y-1/2 text-muted" />
-                            <input
-                                autoFocus
-                                type="text"
-                                value={busca}
-                                onChange={(e) => setBusca(e.target.value)}
-                                placeholder="Buscar..."
-                                className="w-full pl-8 pr-3 py-2 rounded-lg border border-border bg-background text-sm outline-none focus:border-primary"
-                            />
-                        </div>
+                    <>
+                        <button
+                            type="button"
+                            aria-label="Fechar seletor"
+                            onClick={() => setAberto(false)}
+                            className="fixed inset-0 z-[9998] bg-black/50 sm:hidden"
+                        />
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            className="fixed inset-x-0 bottom-0 z-[9999] flex max-h-[85vh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:absolute sm:inset-auto sm:left-0 sm:right-0 sm:top-full sm:z-20 sm:mt-1.5 sm:max-h-96 sm:w-full sm:rounded-xl sm:border sm:shadow-lg"
+                        >
+                            <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-border sm:hidden" />
+                            <header className="flex items-center justify-between px-4 py-3 sm:hidden">
+                                <h2 className="text-base font-bold text-foreground">{label}</h2>
+                                <button
+                                    type="button"
+                                    aria-label="Fechar"
+                                    onClick={() => setAberto(false)}
+                                    className="rounded-lg p-2 text-muted hover:bg-muted/10"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </header>
+                            <div className="relative border-b border-border p-3 sm:p-2">
+                                <Search size={14} className="absolute left-6 top-1/2 -translate-y-1/2 text-muted sm:left-5" />
+                                <input
+                                    autoFocus
+                                    type="search"
+                                    value={busca}
+                                    onChange={(e) => setBusca(e.target.value)}
+                                    placeholder="Buscar por nome, documento ou empresa..."
+                                    aria-label={label ? `Buscar ${label.toLowerCase()}` : "Buscar opcoes"}
+                                    className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:border-primary sm:py-2"
+                                />
+                            </div>
 
-                        <div className="max-h-56 overflow-y-auto">
+                            <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:max-h-56 sm:flex-none">
                             {loading ? (
                                 <p className="text-xs text-muted text-center py-4">Carregando...</p>
                             ) : filtrados.length === 0 ? (
@@ -139,7 +190,7 @@ export function ComboboxField({
                                             key={opt.value}
                                             type="button"
                                             onClick={() => selecionar(opt.value)}
-                                            className={`w-full flex items-center justify-between px-4 py-2.5 text-left text-sm transition-colors cursor-pointer
+                                            className={`w-full flex min-h-14 items-center justify-between rounded-lg px-4 py-3 text-left text-sm transition-colors cursor-pointer
                                                 ${isSelected ? "bg-primary/5 text-primary font-semibold" : "text-foreground hover:bg-muted/5"}`}
                                         >
                                             <div className="flex flex-col min-w-0">
@@ -153,8 +204,9 @@ export function ComboboxField({
                                     )
                                 })
                             )}
+                            </div>
                         </div>
-                    </div>
+                    </>
                 )}
             </div>
         </Field>
