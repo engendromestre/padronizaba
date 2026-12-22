@@ -129,28 +129,27 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     expect(Number(modalZIndex)).toBeGreaterThan(Number(navegacaoZIndex))
 })
 
-test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", async ({ browser }) => {
-    const context = await browser.newContext({
+test.describe(() => {
+    test.use({
         viewport: { width: 375, height: 667 },
         isMobile: true,
         hasTouch: true,
+        actionTimeout: 15_000,
+        navigationTimeout: 30_000,
     })
-    const mobilePage = await context.newPage()
 
-    try {
-        await login(mobilePage, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await mobilePage.goto("/config/clientes", { waitUntil: "networkidle" })
+    test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", async ({ page }) => {
+        await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+        await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
 
-        const cliente = mobilePage.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
+        const cliente = page.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
         await expect(cliente).toBeVisible()
         const card = cliente.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
         await card.getByRole("button", { name: "Abrir menu de ações" }).tap()
 
-        const abrirDetalhes = mobilePage.getByRole("button", { name: "Abrir cadastro e vínculos" })
+        const abrirDetalhes = page.getByRole("button", { name: "Abrir cadastro e vínculos" })
         await expect(abrirDetalhes).toBeVisible()
         await abrirDetalhes.tap()
-        await expect(mobilePage).toHaveURL(/\/config\/clientes\/cliente-test$/)
-    } finally {
-        await context.close()
-    }
+        await expect(page).toHaveURL(/\/config\/clientes\/cliente-test$/)
+    })
 })
