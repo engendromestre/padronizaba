@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, FileText, MoreHorizontal, Pencil, Send, Trash2, X, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 export type ActionMenuOption = "view" | "edit" | "delete" | "resendInvite" | "report";
@@ -18,6 +18,20 @@ interface ActionMenuProps {
   className?: string;
 }
 
+function subscribeMobile(callback: () => void) {
+  const media = window.matchMedia("(max-width: 767px)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function isMobileSnapshot() {
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+function serverMobileSnapshot() {
+  return false;
+}
+
 export function DataTableActionMenu({
   onView,
   onEdit,
@@ -30,20 +44,10 @@ export function DataTableActionMenu({
   className = "",
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
-  );
+  const isMobile = useSyncExternalStore(subscribeMobile, isMobileSnapshot, serverMobileSnapshot);
   const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  // Atualiza isMobile ao redimensionar
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
 
   // useLayoutEffect: roda antes do browser pintar — calcula posição sem flash
   useLayoutEffect(() => {
@@ -153,6 +157,9 @@ export function DataTableActionMenu({
       <div
         ref={menuRef}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Opções do Registro"
         className="fixed bottom-0 left-0 right-0 bg-white rounded-t-3xl border-t border-gray-100 shadow-2xl z-9999 p-5 pb-8 space-y-4 animate-in slide-in-from-bottom duration-300 outline-none"
       >
         <div className="w-12 h-1 bg-gray-200 rounded-full mx-auto mb-1" onClick={() => setOpen(false)} />
@@ -217,6 +224,9 @@ export function DataTableActionMenu({
     <div className={`relative inline-block text-left ${className}`}>
       <button
         ref={buttonRef}
+        aria-label="Abrir menu de ações"
+        aria-haspopup={isMobile ? "dialog" : "menu"}
+        aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((prev) => !prev);

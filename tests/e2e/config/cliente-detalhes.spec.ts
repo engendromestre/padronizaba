@@ -39,11 +39,11 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+    await page.goto("/config/clientes", { waitUntil: "networkidle" })
     await page.getByPlaceholder("...").fill("Cliente Teste")
     const linhaCliente = page.getByRole("row").filter({ hasText: "Cliente Teste" })
     await expect(linhaCliente).toBeVisible()
-    await linhaCliente.getByRole("button").click()
+    await linhaCliente.getByRole("button", { name: "Abrir menu de ações" }).click()
     await page.getByRole("button", { name: /abrir cadastro e vínculos/i }).click()
 
     await expect(page).toHaveURL(/\/config\/clientes\/cliente-test$/)
@@ -67,7 +67,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
     await page.getByLabel("Nome da fazenda").fill(nomeFazenda)
     await page.locator("select").selectOption({ label: "Bahia (BA)" })
     await page.getByRole("button", { name: /buscar cidade/i }).click()
-    await page.getByPlaceholder("Buscar...").fill("Salvador")
+    await page.getByRole("searchbox", { name: /buscar cidade/i }).fill("Salvador")
     await page.getByRole("button", { name: /^salvador$/i }).click()
     const formularioFazenda = page.locator("form").last()
     const cadastrarFazenda = formularioFazenda.locator('button[type="submit"]')
@@ -92,7 +92,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
 test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
 
     const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
     await expect(secoesCliente.getByRole("link")).toHaveCount(4)
@@ -110,7 +110,7 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
     const editarCliente = page.getByRole("button", { name: "Editar cliente" })
     await expect(editarCliente).toBeVisible()
     await editarCliente.click()
@@ -139,12 +139,12 @@ test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", asy
 
     try {
         await login(mobilePage, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await mobilePage.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+        await mobilePage.goto("/config/clientes", { waitUntil: "networkidle" })
 
         const cliente = mobilePage.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
         await expect(cliente).toBeVisible()
         const card = cliente.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
-        await card.getByRole("button").tap()
+        await card.getByRole("button", { name: "Abrir menu de ações" }).tap()
 
         const abrirDetalhes = mobilePage.getByRole("button", { name: "Abrir cadastro e vínculos" })
         await expect(abrirDetalhes).toBeVisible()

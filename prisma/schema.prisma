@@ -75,6 +75,7 @@ model Empresa {
   clientes  Cliente[]
   usuarios  User[]
   consultas Consulta[]
+  importacoesCadastros ImportacaoCadastro[]
 
   @@map("empresas")
 }
@@ -220,6 +221,7 @@ model User {
   // 🔑 Segurança de Sessão
   senhaAtualizadaEm   DateTime? // invalida sessões antigas após troca de senha
   consultasCanceladas Consulta[] @relation("ConsultasCanceladas")
+  importacoesCadastros ImportacaoCadastro[]
 
   @@map("users")
 }
@@ -383,4 +385,20 @@ model AuditoriaLog {
   consulta Consulta? @relation(fields: [consultaId], references: [id])
 
   @@map("auditoria_logs")
+}
+
+model ImportacaoCadastro {
+  id            String   @id @default(cuid())
+  empresaId     String
+  usuarioId     String
+  arquivoNome   String
+  arquivoSha256 String
+  resumo        Json
+  createdAt     DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  usuario User    @relation(fields: [usuarioId], references: [id])
+
+  @@unique([empresaId, arquivoSha256])
+  @@map("importacoes_cadastros")
 }

@@ -109,6 +109,7 @@ export function ComboboxField({
                     tabIndex={0}
                     aria-haspopup="dialog"
                     aria-expanded={aberto}
+                    aria-label={selecionado ? `${label}: ${selecionado.label}` : `${label}: ${placeholder}`}
                     onClick={() => setAberto((prev) => !prev)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {

@@ -45,7 +45,7 @@ test.describe("Fazendas", () => {
 
         // Cliente — o botão de opção inclui nome + documento, então filtramos pelos dois
         await page.getByRole("button", { name: /buscar cliente/i }).click()
-        await page.getByPlaceholder("Buscar...").fill("Cliente Teste")
+        await page.getByRole("searchbox", { name: /buscar cliente/i }).fill("Cliente Teste")
         await page.getByRole("button", { name: /cliente teste.*000\.000\.000-00/i }).click()
 
         // Estado — select nativo, label real inclui a UF: "Bahia (BA)"
@@ -53,7 +53,7 @@ test.describe("Fazendas", () => {
 
         // Cidade — ComboboxField, só habilita depois do estado
         await page.getByRole("button", { name: /buscar cidade/i }).click()
-        await page.getByPlaceholder("Buscar...").fill("Salvador")
+        await page.getByRole("searchbox", { name: /buscar cidade/i }).fill("Salvador")
         await page.getByRole("button", { name: /^salvador$/i }).click()
 
         await page.getByRole("button", { name: /cadastrar fazenda/i }).click()
@@ -68,7 +68,7 @@ test.describe("Fazendas", () => {
         const nomeUnico = `Fazenda sem localidade ${Date.now()}`
         await page.getByPlaceholder(/ex: fazenda santa rita/i).fill(nomeUnico)
         await page.getByRole("button", { name: /buscar cliente/i }).click()
-        await page.getByPlaceholder("Buscar...").fill("Cliente Teste")
+        await page.getByRole("searchbox", { name: /buscar cliente/i }).fill("Cliente Teste")
         await page.getByRole("button", { name: /cliente teste.*000\.000\.000-00/i }).click()
 
         const respostaCriacao = page.waitForResponse((response) =>
