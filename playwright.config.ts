@@ -14,7 +14,7 @@ export default defineConfig({
     workers: 1,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    reporter: 'html',
+    reporter: [['line'], ['html', { open: 'never' }]],
 
     globalSetup: './tests/global-setup.ts',
 

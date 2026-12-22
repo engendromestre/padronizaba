@@ -66,26 +66,10 @@ test.describe('Fluxo de Ativação de Convite', () => {
     await page.getByRole('textbox', { name: 'Nova Senha *', exact: true }).fill('Senha123456!');
     await page.getByRole('textbox', { name: 'Confirmar Nova Senha *', exact: true }).fill('Senha123456!');
 
-    // Configura o observador de URL antes do clique (evita race conditions)
-    const urlPromise = page.waitForURL('**/dashboard', { timeout: 10000 }).catch(() => null);
-
-    // Clica no botão de ativação
     await page.getByRole('button', { name: /Definir Senha e Ativar Conta/i }).click();
 
-    // Aguarda o redirecionamento acontecer de forma dinâmica
-    await urlPromise;
-
-    console.log('URL após clique:', page.url());
-
-    // Aguarda o redirecionamento com mais tempo
+    await expect(page.getByRole('heading', { name: /Conta Ativada/i })).toBeVisible();
     await expect(page).toHaveURL(/.*login/, { timeout: 15000 });
-
-    const sucesso = page.getByRole('heading', { name: /Conta Ativada/i });
-    if (await sucesso.isVisible().catch(() => false)) {
-      await expect(sucesso).toBeVisible();
-    }
-
-    await expect(page).toHaveURL(/.*login/, { timeout: 10000 });
   });
 
   test('deve retornar 404 para token inválido', async ({ page }) => {
