@@ -141,13 +141,11 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
     await page.getByRole("button", { name: "Concluir" }).click()
 
     const adminBContext = await browser.newContext()
-    const adminBPage = await adminBContext.newPage()
     const consultorContext = await browser.newContext()
-    const consultorPage = await consultorContext.newPage()
     const outroAdminContext = await browser.newContext()
-    const outroAdminPage = await outroAdminContext.newPage()
 
     try {
+        let adminBPage = await adminBContext.newPage()
         await login(adminBPage, ADMIN_B_EMAIL, ADMIN_B_PASSWORD)
         await expect(adminBPage.getByText("Administrador", { exact: true })).toBeVisible()
         await adminBPage.goto(`${BASE_URL}/config/clientes`, { waitUntil: "networkidle" })
@@ -188,16 +186,37 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         await expect(adminBPage.getByText(nomeFazenda)).toBeVisible()
         await abas.getByRole("link", { name: /Grupos de WhatsApp/ }).click()
         await expect(adminBPage.getByText(nomeGrupo)).toBeVisible()
+        await adminBPage.close()
 
+        const consultorPage = await consultorContext.newPage()
         await login(consultorPage, CONSULTOR_EMAIL, CONSULTOR_PASSWORD)
         await expect(consultorPage.getByText("Consultor", { exact: true })).toBeVisible()
+        const respostasListas = Promise.all(["/api/grupos", "/api/frigorificos", "/api/categorias"].map((path) =>
+            consultorPage.waitForResponse((response) =>
+                new URL(response.url()).pathname === path && response.status() === 200,
+            ),
+        ))
         await consultorPage.goto(`${BASE_URL}/consulta/nova`, { waitUntil: "networkidle" })
-        const clienteSelect = consultorPage.locator("select").first()
-        await expect(clienteSelect.locator("option").filter({ hasText: nomeCliente })).toHaveCount(1)
-        await clienteSelect.selectOption({ label: nomeCliente })
-        await expect(consultorPage.locator("select").nth(1).locator("option").filter({
-            hasText: nomeFazenda,
-        })).toHaveCount(1)
+        await respostasListas
+        if (!process.env.CI) {
+            // Reinicia o HMR após a compilação inicial das rotas, antes de preencher a consulta.
+            await consultorPage.reload({ waitUntil: "networkidle" })
+        }
+        const clienteCombobox = consultorPage.getByRole("button", {
+            name: /cliente \/ produtor.*buscar ou selecionar cliente/i,
+        })
+        await clienteCombobox.click()
+        const buscaCliente = consultorPage.getByRole("searchbox", { name: /buscar cliente \/ produtor/i })
+        await buscaCliente.fill(nomeCliente)
+        await consultorPage.getByRole("button", { name: new RegExp(nomeCliente, "i") }).click()
+
+        const fazendaCombobox = consultorPage.getByRole("button", {
+            name: /fazenda origem.*buscar ou selecionar fazenda/i,
+        })
+        await fazendaCombobox.click()
+        const buscaFazenda = consultorPage.getByRole("searchbox", { name: /buscar fazenda origem/i })
+        await buscaFazenda.fill(nomeFazenda)
+        await consultorPage.getByRole("button", { name: new RegExp(nomeFazenda, "i") }).click()
         await expect(consultorPage.getByText(nomeGrupo)).toBeVisible()
 
         for (const recurso of ["fazendas", "consultas"]) {
@@ -212,6 +231,7 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         )
         expect(acessoConfiguracao.status()).toBe(307)
         expect(acessoConfiguracao.headers().location).toContain("/dashboard")
+        await consultorPage.close()
 
         const prefixo = `cliente-historico-${Date.now()}`
         consultasOfflineIdPrefix = prefixo
@@ -266,6 +286,7 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         )
         expect(paginacaoInvalida.status()).toBe(400)
 
+        adminBPage = await adminBContext.newPage()
         await adminBPage.goto(`${BASE_URL}/config/clientes/${clienteCriadoId}?aba=consultas`, {
             waitUntil: "networkidle",
         })
@@ -273,7 +294,9 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         await expect(historico).toHaveCount(10)
         await adminBPage.getByRole("button", { name: "Carregar mais consultas" }).click()
         await expect(historico).toHaveCount(11)
+        await adminBPage.close()
 
+        const outroAdminPage = await outroAdminContext.newPage()
         await login(outroAdminPage, ADMIN_OTHER_EMAIL, ADMIN_OTHER_PASSWORD)
         const clientesOutraEmpresa = await outroAdminContext.request.get(`${BASE_URL}/api/clientes`)
         expect(clientesOutraEmpresa.ok()).toBeTruthy()

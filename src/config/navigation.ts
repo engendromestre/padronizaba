@@ -12,6 +12,7 @@ import {
   Tractor,
   UserRoundCog,
   Users,
+  Upload,
 } from "lucide-react"
 
 export interface NavigationItem {
@@ -104,6 +105,14 @@ export const adminCards: AdminCardItem[] = [
     label: "Clientes",
     description: "Cadastre produtores e seus dados de contato.",
     href: "/config/clientes",
+    allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+    disponivel: true,
+  },
+  {
+    icon: Upload,
+    label: "Importar Cadastros",
+    description: "Importe clientes, grupos, vínculos e frigoríficos de uma planilha revisada.",
+    href: "/admin/importacao-cadastros",
     allowedRoles: ["SUPER_ADMIN", "ADMIN"],
     disponivel: true,
   },

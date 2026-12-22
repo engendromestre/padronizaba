@@ -92,14 +92,15 @@ test("sugere clientes com nome semelhante e diferencia documento de possível ho
         clientesParaLimpar.push(cliente.id)
     }
 
-    await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+    await page.goto("/config/clientes", { waitUntil: "networkidle" })
     await page.getByRole("button", { name: /novo cliente/i }).click()
-    await page.getByPlaceholder("Ex: José da Silva").fill(nomeProdutor)
+    await expect(page.getByRole("dialog", { name: "Novo Cliente" })).toBeVisible()
 
     const sugestoesResponse = page.waitForResponse((response) =>
         new URL(response.url()).pathname === "/api/clientes/sugestoes" &&
         new URL(response.url()).searchParams.get("nome") === nomeProdutor,
     )
+    await page.getByPlaceholder("Ex: José da Silva").fill(nomeProdutor)
     await expect(page.getByText("Encontramos clientes com nome semelhante")).toBeVisible()
     const response = await sugestoesResponse
     expect(response.status()).toBe(200)
@@ -152,17 +153,17 @@ test("SUPER_ADMIN recebe sugestões entre empresas antes de selecionar uma", asy
 
     try {
         await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+        await page.goto("/config/clientes", { waitUntil: "networkidle" })
         await page.getByRole("button", { name: /novo cliente/i }).click()
+        await expect(page.getByRole("dialog", { name: "Novo Cliente" })).toBeVisible()
 
         const campoNome = page.getByPlaceholder("Ex: José da Silva")
         await expect(campoNome).toHaveAttribute("autocomplete", "off")
-        await campoNome.fill(nomeProdutor)
-
         const respostaSugestoes = page.waitForResponse((response) =>
             new URL(response.url()).pathname === "/api/clientes/sugestoes" &&
             new URL(response.url()).searchParams.get("nome") === nomeProdutor,
         )
+        await campoNome.fill(nomeProdutor)
         await expect(page.getByText("Encontramos clientes com nome semelhante")).toBeVisible()
         const response = await respostaSugestoes
         expect(response.status()).toBe(200)

@@ -1,6 +1,6 @@
 "use client"
 
-import { Input, SelectField, SelectControlled } from "@/components/ui/form"
+import { ComboboxField, Input, SelectField } from "@/components/ui/form"
 import { ConsultaForm } from "@/lib/schemas/consulta"
 import { Trash2 } from "lucide-react"; // Ícones para adicionar e remover
 import { useFormContext } from "react-hook-form"
@@ -8,6 +8,7 @@ import { useFormContext } from "react-hook-form"
 interface Cliente {
   id: string
   nomeProdutor: string
+  documento?: string | null
   fazendas: { id: string; nome: string }[]
   grupos: { id: string; nomeGrupo: string; groupIdWhatsapp: string }[]
 }
@@ -38,8 +39,7 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
   const clienteSelecionado = clientes.find((c) => c.id === clienteId)
 
   // 1. REGRA: Auto-seleção do primeiro grupo ao trocar o cliente
-  const handleClienteChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const id = e.target.value
+  const handleClienteChange = (id: string) => {
     setValue("clienteId", id)
     setValue("fazendaId", "")
 
@@ -52,16 +52,13 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
     }
   }
 
-  // 2. Lógica para adicionar um grupo à lista de selecionados (via select de parceria)
-  const handleAddGrupo = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const idAdicionado = e.target.value
+  // 2. Lógica para adicionar um grupo à lista de selecionados
+  const handleAddGrupo = (idAdicionado: string) => {
     if (!idAdicionado) return
 
     if (!gruposSelecionados.includes(idAdicionado)) {
       setValue("grupoWhatsappId", [...gruposSelecionados, idAdicionado])
     }
-
-    e.target.value = "" // Reseta o select para o texto padrão
   }
 
   // 3. Lógica para remover um grupo da lista
@@ -101,24 +98,30 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
   return (
     <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
       {/* Cliente / Produtor */}
-      <SelectControlled
+      <ComboboxField
         label="Cliente / Produtor"
         value={clienteId ?? ""}
         onChange={handleClienteChange}
         error={errors.clienteId}
         required
-        placeholder="Selecione o cliente"
-        options={clientes.map((c) => ({ value: c.id, label: c.nomeProdutor }))}
+        placeholder="Buscar ou selecionar cliente"
+        emptyMessage="Nenhum cliente disponível."
+        options={clientes.map((c) => ({
+          value: c.id,
+          label: c.nomeProdutor,
+          sublabel: c.documento ?? undefined,
+        }))}
       />
 
       {/* Fazenda Origem */}
       {clienteSelecionado && (
-        <SelectControlled
+        <ComboboxField
           label="Fazenda Origem"
           value={watch("fazendaId") ?? ""}
-          onChange={(e) => setValue("fazendaId", e.target.value)}
+          onChange={(id) => setValue("fazendaId", id)}
           error={errors.fazendaId}
-          placeholder="Selecione a fazenda"
+          placeholder="Buscar ou selecionar fazenda"
+          emptyMessage="Nenhuma fazenda disponível."
           options={clienteSelecionado?.fazendas.map((f) => ({ value: f.id, label: f.nome })) ?? []}
         />
       )}
@@ -158,7 +161,8 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
 
           {/* Campo de Adicionar Parcerias (Aparece se houver mais grupos no sistema) */}
           {gruposDisponiveisParaAdicionar.length > 0 && (
-            <SelectControlled
+            <ComboboxField
+              label=""
               value=""
               onChange={handleAddGrupo}
               placeholder="+ Incluir grupo de parceria para disparo"
