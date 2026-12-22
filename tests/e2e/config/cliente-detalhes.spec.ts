@@ -92,7 +92,7 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
 test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
 
     const secoesCliente = page.getByRole("navigation", { name: "Seções do cliente" })
     await expect(secoesCliente.getByRole("link")).toHaveCount(4)
@@ -110,7 +110,7 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
     const editarCliente = page.getByRole("button", { name: "Editar cliente" })
     await expect(editarCliente).toBeVisible()
     await editarCliente.click()
