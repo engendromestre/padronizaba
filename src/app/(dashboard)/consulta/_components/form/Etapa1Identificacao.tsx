@@ -142,9 +142,6 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias }: Prop
               >
                 <div className="flex flex-col">
                   <span className="text-sm font-bold text-slate-900">{grupo.nomeGrupo}</span>
-                  <span className="text-xs font-medium text-slate-600">
-                    Produtor{grupo.donos.length > 1 ? "es" : ""}: {grupo.donos.join(", ")}
-                  </span>
                 </div>
 
                 {/* Botão de excluir o card da visualização (Fat finger friendly) */}

@@ -217,7 +217,10 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         const buscaFazenda = consultorPage.getByRole("searchbox", { name: /buscar fazenda origem/i })
         await buscaFazenda.fill(nomeFazenda)
         await consultorPage.getByRole("button", { name: new RegExp(nomeFazenda, "i") }).click()
-        await expect(consultorPage.getByText(nomeGrupo)).toBeVisible()
+        await consultorPage.setViewportSize({ width: 375, height: 667 })
+        const nomeGrupoSelecionado = consultorPage.getByText(nomeGrupo, { exact: true })
+        await expect(nomeGrupoSelecionado).toBeVisible()
+        await expect(nomeGrupoSelecionado.locator("..")).toHaveText(nomeGrupo)
 
         for (const recurso of ["fazendas", "consultas"]) {
             const resposta = await consultorContext.request.get(

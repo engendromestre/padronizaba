@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { filtroClientes } from "@/lib/permissoes"
 import { parsePaginationParams, toPaginatedResponse } from "@/lib/pagination"
 import { prisma } from "@/lib/prisma"
+import { Prisma } from "@/generated/prisma/client"
 import { headers } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -42,30 +43,70 @@ export async function GET(req: NextRequest) {
 
     const search = searchParams.get("search")?.trim() ?? ""
     const documentSearch = search.replace(/\D/g, "")
-    const clientes = await prisma.cliente.findMany({
-        where: {
-            ...filtroClientes(session.user),
-            ativo: true,
-            deletedAt: null,
-            ...(search ? {
-                OR: [
-                    { nomeProdutor: { contains: search, mode: "insensitive" } },
-                    { empresa: { is: { nome: { contains: search, mode: "insensitive" } } } },
-                    ...(documentSearch ? [{ documento: { contains: documentSearch } }] : []),
-                ],
-            } : {}),
+    const whereBase: Prisma.ClienteWhereInput = {
+        ...filtroClientes(session.user),
+        ativo: true,
+        deletedAt: null,
+        ...(search ? {
+            OR: [
+                { nomeProdutor: { contains: search, mode: "insensitive" } },
+                { empresa: { is: { nome: { contains: search, mode: "insensitive" } } } },
+                ...(documentSearch ? [{ documento: { contains: documentSearch } }] : []),
+            ],
+        } : {}),
+    }
+    const vinculoDoGrupo = { grupo: { groupIdWhatsapp, deletedAt: null } }
+    const whereVinculado: Prisma.ClienteWhereInput = {
+        ...whereBase,
+        grupos: { some: vinculoDoGrupo },
+    }
+    const whereNaoVinculado: Prisma.ClienteWhereInput = {
+        ...whereBase,
+        grupos: { none: vinculoDoGrupo },
+    }
+    const vinculadosAntesDaPagina = await prisma.cliente.count({ where: whereVinculado })
+    const include = {
+        empresa: { select: { nome: true } },
+        grupos: {
+            where: { grupo: { groupIdWhatsapp, deletedAt: null } },
+            select: { id: true },
         },
-        include: {
-            empresa: { select: { nome: true } },
-            grupos: {
-                where: { grupo: { groupIdWhatsapp, deletedAt: null } },
-                select: { id: true },
-            },
-        },
-        orderBy: [{ nomeProdutor: "asc" }, { id: "asc" }],
-        skip: pagination.offset,
-        take: pagination.limit + 1,
-    })
+    } as const
+    const orderBy = [{ nomeProdutor: "asc" as const }, { id: "asc" as const }]
+    type ClienteComVinculo = Prisma.ClienteGetPayload<{ include: typeof include }>
+    let clientes: ClienteComVinculo[]
+
+    if (pagination.offset < vinculadosAntesDaPagina) {
+        const quantidadeVinculados = Math.min(
+            pagination.limit + 1,
+            vinculadosAntesDaPagina - pagination.offset,
+        )
+        const clientesVinculados = await prisma.cliente.findMany({
+            where: whereVinculado,
+            include,
+            orderBy,
+            skip: pagination.offset,
+            take: quantidadeVinculados,
+        })
+        const quantidadeRestante = pagination.limit + 1 - clientesVinculados.length
+        const clientesNaoVinculados = quantidadeRestante > 0
+            ? await prisma.cliente.findMany({
+                where: whereNaoVinculado,
+                include,
+                orderBy,
+                take: quantidadeRestante,
+            })
+            : []
+        clientes = [...clientesVinculados, ...clientesNaoVinculados]
+    } else {
+        clientes = await prisma.cliente.findMany({
+            where: whereNaoVinculado,
+            include,
+            orderBy,
+            skip: pagination.offset - vinculadosAntesDaPagina,
+            take: pagination.limit + 1,
+        })
+    }
 
     const page = toPaginatedResponse(clientes, pagination.limit)
     return NextResponse.json({
