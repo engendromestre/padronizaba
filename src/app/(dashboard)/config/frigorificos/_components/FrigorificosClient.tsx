@@ -128,7 +128,7 @@ export function FrigorifocosClient({ initialData, initialHasMore }: Frigorifocos
         <div className="bg-background">
             <PageHeader
                 title="Frigoríficos"
-                subtitle="Gerencie os frigoríficos utilizados nas consultas de abate."
+                subtitle="Gerencie os frigoríficos utilizados nos registros de abate."
             />
 
             <div className="px-4 pt-4">

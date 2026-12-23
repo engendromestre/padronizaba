@@ -153,7 +153,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
       }
 
       if (resultado === "recusado") {
-        setErro("O servidor recusou a consulta. Verifique os dados e tente novamente.")
+        setErro("O servidor recusou o registro de abate. Verifique os dados e tente novamente.")
         return
       }
 
@@ -165,7 +165,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
           _savedAt: new Date().toISOString(),
         })
       } catch {
-        setErro("Não foi possível salvar a consulta neste aparelho. Mantenha esta tela aberta e tente novamente.")
+        setErro("Não foi possível salvar o registro de abate neste aparelho. Mantenha esta tela aberta e tente novamente.")
         return
       }
 
@@ -189,7 +189,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
           <button onClick={() => router.back()} className="p-2 -ml-2 text-muted hover:text-primary transition-colors">
             <ChevronLeft size={24} />
           </button>
-          <h1 className="text-xl font-bold text-foreground">Nova Consulta</h1>
+          <h1 className="text-xl font-bold text-foreground">Novo registro de abate</h1>
         </div>
       </div>
 
@@ -260,7 +260,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
               onClick={iniciarNovaConsulta}
               className="flex-1 py-3.5 rounded-2xl bg-primary text-white font-bold shadow-lg shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
             >
-              <Plus size={20} /> Nova consulta
+              <Plus size={20} /> Novo registro de abate
             </button>
           ) : (
             <>

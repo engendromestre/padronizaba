@@ -66,7 +66,7 @@ describe("validarRemocaoFazenda", () => {
     it("bloqueia com 409 se há consultas vinculadas", () => {
         const resultado = validarRemocaoFazenda({ deletedAt: null, _count: { consultas: 3 } })
         expect(resultado).toMatchObject({ pode: false, status: 409 })
-        if (!resultado.pode) expect(resultado.motivo).toContain("3 consulta(s)")
+        if (!resultado.pode) expect(resultado.motivo).toContain("3 registro(s) de abate")
     })
 
     it("permite remoção quando não há consultas vinculadas", () => {

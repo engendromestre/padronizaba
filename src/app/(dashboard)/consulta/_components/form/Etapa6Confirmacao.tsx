@@ -96,7 +96,7 @@ export function Etapa6Confirmacao({
         <CheckCircle2 className="shrink-0 mt-0.5 text-green-600" size={22} />
         <div className="space-y-1">
           <p className="text-sm font-bold leading-snug">
-            Parabéns, sua consulta foi gravada com sucesso.
+            Parabéns, seu registro de abate foi gravado com sucesso.
           </p>
           {salvoOffline && (
             <p className="text-xs font-medium text-green-700/80">

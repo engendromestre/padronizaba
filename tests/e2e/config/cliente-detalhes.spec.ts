@@ -25,6 +25,15 @@ test.afterEach(async ({ page }) => {
     }
 })
 
+test("exibe a nomenclatura de abates na navegação e no formulário", async ({ page }) => {
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+    await page.goto("/consulta/nova", { waitUntil: "networkidle" })
+
+    await expect(page.getByRole("link", { name: "Novo abate" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Novo registro de abate" })).toBeVisible()
+    await expect(page.getByText("Progresso do registro de abate")).toBeVisible()
+})
+
 test("abre a página do cliente e gerencia fazendas, grupos e consultas", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
 
@@ -85,8 +94,8 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
     const fazendaCriada = page.getByRole("listitem").filter({ hasText: nomeFazenda })
     await expect(fazendaCriada.getByText("Salvador / BA")).toBeVisible()
 
-    await secoesCliente.getByRole("link", { name: /^Consultas/ }).click()
-    await expect(page.getByText("Nenhuma consulta registrada para este cliente.")).toBeVisible()
+    await secoesCliente.getByRole("link", { name: /^Abates/ }).click()
+    await expect(page.getByText("Nenhum abate registrado para este cliente.")).toBeVisible()
 })
 
 test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
@@ -99,7 +108,7 @@ test("mantém as seções do cliente acessíveis em viewport mobile", async ({ p
     await expect(secoesCliente.getByRole("link", { name: "Resumo" })).toBeVisible()
     await expect(secoesCliente.getByRole("link", { name: /Fazendas/ })).toBeVisible()
     await expect(secoesCliente.getByRole("link", { name: /Grupos de WhatsApp/ })).toBeVisible()
-    await expect(secoesCliente.getByRole("link", { name: /Consultas/ })).toBeVisible()
+    await expect(secoesCliente.getByRole("link", { name: /Abates/ })).toBeVisible()
     await expect.poll(() => secoesCliente.evaluate((nav) => nav.scrollWidth - nav.clientWidth))
         .toBeLessThanOrEqual(1)
 })
@@ -110,7 +119,7 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
     const editarCliente = page.getByRole("button", { name: "Editar cliente" })
     await expect(editarCliente).toBeVisible()
     await editarCliente.click()
@@ -140,7 +149,7 @@ test.describe(() => {
 
     test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", async ({ page }) => {
         await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
+        await page.goto("/config/clientes", { waitUntil: "networkidle" })
 
         const cliente = page.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
         await expect(cliente).toBeVisible()

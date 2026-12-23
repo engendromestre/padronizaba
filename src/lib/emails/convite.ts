@@ -41,7 +41,7 @@ export function conviteEmailHtml({
                 🐄 Padroniza
               </h1>
               <p style="margin:6px 0 0;color:#fca5a5;font-size:13px;">
-                Sistema de Gestão de Consultas
+                Sistema de Gestão de Abates
               </p>
             </td>
           </tr>

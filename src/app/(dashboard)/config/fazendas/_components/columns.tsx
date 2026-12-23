@@ -6,11 +6,10 @@ import { ColumnDef } from "@tanstack/react-table"
 export interface FazendaItem {
     id: string
     nome: string
-    clienteId: string
     cidadeId: string | null
     ativo: boolean
     createdAt: string
-    cliente: { nomeProdutor: string }
+    clientes: { clienteId: string; cliente: { id: string; nomeProdutor: string } }[]
     cidade: { nome: string; estado: { id: string; uf: string } } | null
     _count: { consultas: number }
 }
@@ -30,11 +29,13 @@ export function createColumns({ onEdit, onDelete }: ColumnActions): ColumnDef<Fa
             ),
         },
         {
-            accessorKey: "cliente",
+            accessorKey: "clientes",
             header: "Cliente",
-            accessorFn: (row) => row.cliente.nomeProdutor,
+            accessorFn: (row) => row.clientes.map(({ cliente }) => cliente.nomeProdutor).join(", "),
             cell: ({ row }) => (
-                <p className="text-sm text-muted">{row.original.cliente.nomeProdutor}</p>
+                <p className="text-sm text-muted">
+                    {row.original.clientes.map(({ cliente }) => cliente.nomeProdutor).join(", ")}
+                </p>
             ),
         },
         {
@@ -69,9 +70,9 @@ export function createColumns({ onEdit, onDelete }: ColumnActions): ColumnDef<Fa
         },
         {
             id: "consultas",
-            header: "Consultas",
+            header: "Abates",
             cell: ({ row }) => (
-                <p className="text-xs text-muted">{row.original._count.consultas} consulta(s)</p>
+                <p className="text-xs text-muted">{row.original._count.consultas} abate(s)</p>
             ),
         },
         {

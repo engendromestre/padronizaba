@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Esta consulta offline pertence a outro usuário. Entre na conta original para sincronizá-la.",
+            "Este registro de abate offline pertence a outro usuário. Entre na conta original para sincronizá-lo.",
         },
         { status: 403 }
       );
@@ -75,6 +75,22 @@ export async function POST(req: Request) {
 
     // Calcula os grupos a notificar: dono + todos os parceiros
     const clienteIds = [data.clienteId, ...parceiroIds];
+    const fazendaVinculada = await prisma.clienteFazenda.findFirst({
+      where: {
+        fazendaId: data.fazendaId,
+        clienteId: { in: clienteIds },
+        fazenda: { deletedAt: null },
+        cliente: { deletedAt: null },
+      },
+      select: { id: true },
+    });
+    if (!fazendaVinculada) {
+      return NextResponse.json(
+        { error: "A fazenda selecionada não está vinculada ao cliente ou a um parceiro deste registro de abate." },
+        { status: 400 }
+      );
+    }
+
     const gruposParaNotificar = await prisma.grupoWhatsapp.findMany({
       where: {
         clientes: { some: { clienteId: { in: clienteIds } } },

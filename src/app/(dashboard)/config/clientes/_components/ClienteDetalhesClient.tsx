@@ -5,6 +5,7 @@ import {
     ClienteOption,
     FazendaModal,
 } from "@/app/(dashboard)/config/fazendas/_components/modals/FazendaModal"
+import { FazendasDisponiveisModal } from "./FazendasDisponiveisModal"
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs"
 import { ToastList } from "@/components/ui/ToastList"
 import { useToast } from "@/components/ui/useToast"
@@ -59,7 +60,7 @@ const ABAS = [
     { id: "resumo", label: "Resumo" },
     { id: "fazendas", label: "Fazendas" },
     { id: "grupos", label: "Grupos de WhatsApp" },
-    { id: "consultas", label: "Consultas" },
+    { id: "consultas", label: "Abates" },
 ] as const
 
 type AbaCliente = typeof ABAS[number]["id"]
@@ -90,7 +91,10 @@ export function ClienteDetalhesClient({
     const [grupoCount, setGrupoCount] = useState(cliente._count.grupos)
     const [clienteModalAberto, setClienteModalAberto] = useState(false)
     const [fazendaModalAberta, setFazendaModalAberta] = useState(false)
+    const [fazendasDisponiveisModalAberta, setFazendasDisponiveisModalAberta] = useState(false)
     const [fazendaSelecionada, setFazendaSelecionada] = useState<FazendaItem | null>(null)
+    const [fazendaParaDesvincular, setFazendaParaDesvincular] = useState<FazendaItem | null>(null)
+    const [desvinculandoFazenda, setDesvinculandoFazenda] = useState(false)
     const [fazendas, setFazendas] = useState<FazendaItem[]>([])
     const [fazendasCarregadas, setFazendasCarregadas] = useState(false)
     const [fazendasHasMore, setFazendasHasMore] = useState(false)
@@ -145,9 +149,9 @@ export function ClienteDetalhesClient({
             })
             const res = await fetch(`/api/clientes/${cliente.id}/consultas?${params}`)
             const json = await res.json()
-            if (!res.ok) throw new Error(json.error ?? "Erro ao carregar consultas.")
+            if (!res.ok) throw new Error(json.error ?? "Erro ao carregar registros de abate.")
             if (!Array.isArray(json.data) || typeof json.hasMore !== "boolean") {
-                throw new Error("Resposta inesperada ao carregar consultas.")
+                throw new Error("Resposta inesperada ao carregar registros de abate.")
             }
 
             const page = json as PaginatedResponse<ConsultaItem>
@@ -155,7 +159,7 @@ export function ClienteDetalhesClient({
             setConsultasHasMore(page.hasMore)
             setConsultasCarregadas(true)
         } catch (error) {
-            setConsultasErro(error instanceof Error ? error.message : "Erro ao carregar consultas.")
+            setConsultasErro(error instanceof Error ? error.message : "Erro ao carregar registros de abate.")
         } finally {
             setConsultasLoading(false)
             setConsultasLoadingMore(false)
@@ -196,6 +200,29 @@ export function ClienteDetalhesClient({
         setFazendaSelecionada(null)
         void carregarFazendas(0)
         router.refresh()
+    }
+
+    async function confirmarDesvinculoFazenda() {
+        if (!fazendaParaDesvincular) return
+
+        setDesvinculandoFazenda(true)
+        try {
+            const response = await fetch(
+                `/api/clientes/${cliente.id}/fazendas/${fazendaParaDesvincular.id}`,
+                { method: "DELETE" },
+            )
+            const json = await response.json()
+            if (!response.ok) throw new Error(json.error ?? "Erro ao desvincular fazenda.")
+
+            addToast("success", `"${fazendaParaDesvincular.nome}" foi desvinculada.`)
+            setFazendaParaDesvincular(null)
+            void carregarFazendas(0)
+            router.refresh()
+        } catch (error) {
+            addToast("error", error instanceof Error ? error.message : "Erro ao desvincular fazenda.")
+        } finally {
+            setDesvinculandoFazenda(false)
+        }
     }
 
     return (
@@ -274,7 +301,7 @@ export function ClienteDetalhesClient({
                             </Link>
                             <Link href={linkAba("consultas")} className="rounded-2xl border border-border bg-white p-4 hover:border-primary/40">
                                 <div className="flex items-center gap-2 text-sm font-semibold text-muted">
-                                    <ClipboardList size={16} /> Consultas
+                                    <ClipboardList size={16} /> Abates
                                 </div>
                                 <p className="mt-2 text-2xl font-bold text-foreground">{cliente._count.consultas}</p>
                             </Link>
@@ -304,19 +331,28 @@ export function ClienteDetalhesClient({
                             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-white p-4">
                                 <div>
                                     <h2 className="text-sm font-semibold">Nenhuma fazenda vinculada</h2>
-                                    <p className="mt-1 text-xs text-muted">Cadastre a primeira propriedade deste cliente.</p>
+                                    <p className="mt-1 text-xs text-muted">Cadastre ou vincule uma propriedade deste cliente.</p>
                                 </div>
                                 {podeGerenciar && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setFazendaSelecionada(null)
-                                            setFazendaModalAberta(true)
-                                        }}
-                                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white"
-                                    >
-                                        <Plus size={14} /> Nova fazenda
-                                    </button>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setFazendasDisponiveisModalAberta(true)}
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground"
+                                        >
+                                            Vincular existente
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setFazendaSelecionada(null)
+                                                setFazendaModalAberta(true)
+                                            }}
+                                            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white"
+                                        >
+                                            <Plus size={14} /> Nova fazenda
+                                        </button>
+                                    </div>
                                 )}
                             </section>
                         )}
@@ -328,19 +364,30 @@ export function ClienteDetalhesClient({
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h2 id="fazendas-titulo" className="text-base font-bold text-foreground">Fazendas</h2>
-                                <p className="mt-1 text-sm text-muted">Cada fazenda pertence a este cliente.</p>
+                                <p className="mt-1 text-sm text-muted">
+                                    Uma fazenda pode estar vinculada a mais de um cliente.
+                                </p>
                             </div>
                             {podeGerenciar && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setFazendaSelecionada(null)
-                                        setFazendaModalAberta(true)
-                                    }}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-white"
-                                >
-                                    <Plus size={15} /> Nova fazenda
-                                </button>
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setFazendasDisponiveisModalAberta(true)}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-foreground"
+                                    >
+                                        Vincular existente
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFazendaSelecionada(null)
+                                            setFazendaModalAberta(true)
+                                        }}
+                                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-white"
+                                    >
+                                        <Plus size={15} /> Nova fazenda
+                                    </button>
+                                </div>
                             )}
                         </div>
 
@@ -367,20 +414,29 @@ export function ClienteDetalhesClient({
                                                 {fazenda.cidade
                                                     ? `${fazenda.cidade.nome} / ${fazenda.cidade.estado.uf}`
                                                     : "Localidade não informada"}
-                                                {" · "}{fazenda._count.consultas} consulta(s)
+                                                {" · "}{fazenda._count.consultas} abate(s)
                                             </p>
                                         </div>
                                         {podeGerenciar && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setFazendaSelecionada(fazenda)
-                                                    setFazendaModalAberta(true)
-                                                }}
-                                                className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5"
-                                            >
-                                                Editar
-                                            </button>
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setFazendaSelecionada(fazenda)
+                                                        setFazendaModalAberta(true)
+                                                    }}
+                                                    className="rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5"
+                                                >
+                                                    Editar
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setFazendaParaDesvincular(fazenda)}
+                                                    className="rounded-lg px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/5"
+                                                >
+                                                    Desvincular
+                                                </button>
+                                            </div>
                                         )}
                                     </li>
                                 ))}
@@ -418,12 +474,12 @@ export function ClienteDetalhesClient({
                 {abaAtual === "consultas" && (
                     <section aria-labelledby="consultas-titulo" className="pt-5">
                         <div className="mb-4">
-                            <h2 id="consultas-titulo" className="text-base font-bold text-foreground">Consultas</h2>
-                            <p className="mt-1 text-sm text-muted">Histórico de consultas registradas para este cliente.</p>
+                            <h2 id="consultas-titulo" className="text-base font-bold text-foreground">Abates</h2>
+                            <p className="mt-1 text-sm text-muted">Histórico de abates registrados para este cliente.</p>
                         </div>
 
                         {consultasLoading ? (
-                            <p className="rounded-xl border border-border bg-white p-4 text-sm text-muted">Carregando consultas...</p>
+                            <p className="rounded-xl border border-border bg-white p-4 text-sm text-muted">Carregando abates...</p>
                         ) : consultasErro ? (
                             <div role="alert" className="rounded-xl border border-destructive/20 bg-white p-4 text-sm text-destructive">
                                 <p>{consultasErro}</p>
@@ -433,7 +489,7 @@ export function ClienteDetalhesClient({
                             </div>
                         ) : consultas.length === 0 ? (
                             <p className="rounded-xl border border-dashed border-border bg-white p-6 text-center text-sm text-muted">
-                                Nenhuma consulta registrada para este cliente.
+                                Nenhum abate registrado para este cliente.
                             </p>
                         ) : (
                             <ul className="divide-y divide-border rounded-2xl border border-border bg-white">
@@ -448,7 +504,7 @@ export function ClienteDetalhesClient({
                                                     ? "bg-emerald-50 text-emerald-700"
                                                     : "bg-gray-100 text-gray-600"
                                             }`}>
-                                                {consulta.status === "ENVIADA" ? "Enviada" : "Cancelada"}
+                                                {consulta.status === "ENVIADA" ? "Enviado" : "Cancelado"}
                                             </span>
                                         </div>
                                         <p className="text-xs text-muted">
@@ -471,7 +527,7 @@ export function ClienteDetalhesClient({
                                 disabled={consultasLoadingMore}
                                 className="mt-3 w-full rounded-xl border border-border bg-white py-3 text-sm font-semibold text-muted disabled:opacity-50"
                             >
-                                {consultasLoadingMore ? "Carregando..." : "Carregar mais consultas"}
+                                {consultasLoadingMore ? "Carregando..." : "Carregar mais abates"}
                             </button>
                         )}
                     </section>
@@ -504,6 +560,57 @@ export function ClienteDetalhesClient({
                     }}
                     onSalvo={atualizarFazendaSalva}
                 />
+            )}
+
+            {fazendasDisponiveisModalAberta && (
+                <FazendasDisponiveisModal
+                    clienteId={cliente.id}
+                    onClose={() => setFazendasDisponiveisModalAberta(false)}
+                    onVinculada={() => {
+                        setFazendasDisponiveisModalAberta(false)
+                        addToast("success", "Fazenda vinculada ao cliente.")
+                        void carregarFazendas(0)
+                        router.refresh()
+                    }}
+                />
+            )}
+
+            {fazendaParaDesvincular && (
+                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
+                    <section
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="desvincular-fazenda-titulo"
+                        className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 shadow-xl"
+                    >
+                        <div>
+                            <h2 id="desvincular-fazenda-titulo" className="text-sm font-bold text-foreground">
+                                Desvincular fazenda?
+                            </h2>
+                            <p className="mt-2 text-sm text-muted">
+                                A fazenda “{fazendaParaDesvincular.nome}” continuará cadastrada e vinculada aos outros clientes.
+                            </p>
+                        </div>
+                        <div className="flex gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setFazendaParaDesvincular(null)}
+                                disabled={desvinculandoFazenda}
+                                className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-muted disabled:opacity-50"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void confirmarDesvinculoFazenda()}
+                                disabled={desvinculandoFazenda}
+                                className="flex-1 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                            >
+                                {desvinculandoFazenda ? "Desvinculando..." : "Desvincular"}
+                            </button>
+                        </div>
+                    </section>
+                </div>
             )}
 
             <ToastList toasts={toasts} />

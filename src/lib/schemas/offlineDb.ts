@@ -50,7 +50,7 @@ export async function salvarConsultaOffline(
 
                 tx.onerror = () => {
                     const error = tx.error ?? new Error(
-                        "Erro ao salvar a consulta offline."
+                        "Erro ao salvar o registro de abate offline."
                     );
 
                     db.close();
@@ -59,7 +59,7 @@ export async function salvarConsultaOffline(
 
                 tx.onabort = () => {
                     const error = tx.error ?? new Error(
-                        "A gravação da consulta offline foi cancelada."
+                        "A gravação do registro de abate offline foi cancelada."
                     );
 
                     db.close();

@@ -19,7 +19,7 @@ export function validarRemocaoFazenda(
     if (fazenda._count.consultas > 0) {
         return {
             pode: false,
-            motivo: `Não é possível remover. Existem ${fazenda._count.consultas} consulta(s) vinculadas a esta fazenda.`,
+            motivo: `Não é possível remover. Existem ${fazenda._count.consultas} registro(s) de abate vinculados a esta fazenda.`,
             status: 409,
         }
     }

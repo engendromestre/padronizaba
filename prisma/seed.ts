@@ -104,15 +104,19 @@ async function main() {
 
     // Upsert das Fazendas do Cliente
     for (const f of c.fazendas) {
-      await prisma.fazenda.upsert({
+      const fazenda = await prisma.fazenda.upsert({
         where: { id: f.id },
         update: {},
         create: {
           id: f.id,
           nome: f.nome,
-          clienteId: cliente.id,
           cidadeId: cidade.id,
         },
+      })
+      await prisma.clienteFazenda.upsert({
+        where: { clienteId_fazendaId: { clienteId: cliente.id, fazendaId: fazenda.id } },
+        update: {},
+        create: { clienteId: cliente.id, fazendaId: fazenda.id },
       })
     }
 

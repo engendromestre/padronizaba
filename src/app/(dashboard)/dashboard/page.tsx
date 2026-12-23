@@ -38,7 +38,7 @@ export default async function DashboardPage() {
       <PageHeader
         title={`Olá, ${primeiroNome}! 👋`}
         subtitle="Painel de Controle"
-        action={{ label: "Nova", href: "/consulta/nova" }}
+        action={{ label: "Novo registro", href: "/consulta/nova" }}
       />
 
       <div className="max-w-lg mx-auto px-4 pt-4">

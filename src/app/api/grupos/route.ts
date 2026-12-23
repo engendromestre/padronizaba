@@ -14,7 +14,10 @@ export async function GET() {
       deletedAt: null,
     },
     include: {
-      fazendas: { where: { deletedAt: null } },
+      fazendas: {
+        where: { fazenda: { deletedAt: null } },
+        include: { fazenda: true },
+      },
       grupos: {
         where: { grupo: { ativo: true, deletedAt: null } },
         include: {
@@ -27,8 +30,9 @@ export async function GET() {
     orderBy: { nomeProdutor: "asc" },
   })
 
-  return NextResponse.json(clientes.map(({ grupos, ...cliente }) => ({
+  return NextResponse.json(clientes.map(({ grupos, fazendas, ...cliente }) => ({
     ...cliente,
+    fazendas: fazendas.map(({ fazenda }) => fazenda),
     grupos: grupos.map(({ grupo }) => grupo),
   })))
 }

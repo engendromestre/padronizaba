@@ -227,19 +227,25 @@ describe("filtroFazendas", () => {
         expect(filtroFazendas(user)).toEqual({})
     })
 
-    it("ADMIN filtra por empresa do cliente dono da fazenda", () => {
+    it("ADMIN filtra por fazendas vinculadas a clientes da própria empresa", () => {
         const user = criarUser({ role: "ADMIN", empresaId: "empresa-1" })
-        expect(filtroFazendas(user)).toEqual({ cliente: { empresaId: "empresa-1" } })
+        expect(filtroFazendas(user)).toEqual({
+            clientes: { some: { cliente: { empresaId: "empresa-1", deletedAt: null } } },
+        })
     })
 
-    it("CONSULTOR filtra por empresa do cliente dono da fazenda", () => {
+    it("CONSULTOR filtra por fazendas vinculadas a clientes da própria empresa", () => {
         const user = criarUser({ role: "CONSULTOR", empresaId: "empresa-1" })
-        expect(filtroFazendas(user)).toEqual({ cliente: { empresaId: "empresa-1" } })
+        expect(filtroFazendas(user)).toEqual({
+            clientes: { some: { cliente: { empresaId: "empresa-1", deletedAt: null } } },
+        })
     })
 
     it("CLIENTE só enxerga as próprias fazendas", () => {
         const user = criarUser({ role: "CLIENTE", clienteId: "cliente-1" })
-        expect(filtroFazendas(user)).toEqual({ clienteId: "cliente-1" })
+        expect(filtroFazendas(user)).toEqual({
+            clientes: { some: { clienteId: "cliente-1" } },
+        })
     })
 
     it("role desconhecida retorna filtro que bloqueia tudo (id: 'none'), sem lançar erro", () => {

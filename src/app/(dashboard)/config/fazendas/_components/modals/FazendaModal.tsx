@@ -69,7 +69,7 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
         resolver: zodResolver(fazendaModalSchema),
         defaultValues: {
             nome: fazenda?.nome ?? "",
-            clienteId: fazenda?.clienteId ?? clienteIdInicial ?? "",
+            clienteId: fazenda?.clientes[0]?.clienteId ?? clienteIdInicial ?? "",
             cidadeId: fazenda?.cidadeId ?? "",
             estadoId: fazenda?.cidade?.estado.id ?? "",
         },
@@ -198,14 +198,14 @@ export function FazendaModal({ fazenda, clientes, estados, clienteIdInicial, onC
                         control={control}
                         render={({ field }) => (
                             <ComboboxField
-                                label="Cliente"
+                                label={isEditing ? "Cliente associado" : "Cliente"}
                                 value={field.value}
                                 onChange={field.onChange}
                                 error={errors.clienteId}
                                 options={clientesOptions}
                                 placeholder="Buscar cliente..."
                                 emptyMessage="Nenhum cliente cadastrado."
-                                disabled={!!clienteIdInicial}
+                                disabled={!!clienteIdInicial || isEditing}
                                 required
                             />
                         )}

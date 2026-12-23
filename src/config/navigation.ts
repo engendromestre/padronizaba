@@ -31,7 +31,7 @@ export const dashboardNavigation: NavigationItem[] = [
   },
   {
     icon: PlusCircle,
-    label: "Nova Consulta",
+    label: "Novo abate",
     href: "/consulta/nova",
     allowedRoles: ["SUPER_ADMIN", "ADMIN", "CONSULTOR"],
   },
@@ -87,7 +87,7 @@ export const adminCards: AdminCardItem[] = [
   {
     icon: Factory,
     label: "Frigoríficos",
-    description: "Cadastre as unidades de abate disponíveis para consulta.",
+    description: "Cadastre as unidades disponíveis para os registros de abate.",
     href: "/config/frigorificos",
     allowedRoles: ["SUPER_ADMIN", "ADMIN"],
     disponivel: true,
@@ -119,7 +119,7 @@ export const adminCards: AdminCardItem[] = [
   {
     icon: FileText,
     label: "Relatórios",
-    description: "Acesse os relatórios gerados pelas consultas.",
+    description: "Acesse os relatórios gerados pelos registros de abate.",
     href: "/relatorios",
     allowedRoles: ["SUPER_ADMIN", "ADMIN"],
     disponivel: false,

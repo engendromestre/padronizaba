@@ -37,11 +37,11 @@ export async function POST(
     })
 
     if (!consulta) {
-        return NextResponse.json({ error: "Consulta não encontrada." }, { status: 404 })
+        return NextResponse.json({ error: "Registro de abate não encontrado." }, { status: 404 })
     }
 
     if (consulta.status === "CANCELADA") {
-        return NextResponse.json({ error: "Consulta já está cancelada." }, { status: 400 })
+        return NextResponse.json({ error: "Registro de abate já está cancelado." }, { status: 400 })
     }
 
     // Verifica permissão via helper

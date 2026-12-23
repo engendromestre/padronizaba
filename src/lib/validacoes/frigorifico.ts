@@ -30,7 +30,7 @@ export function validarRemocaoFrigorifico({
         return {
             podeRemover: false,
             status: 409,
-            error: `Não é possível remover. Existem ${consultasVinculadas} consulta(s) vinculadas a este frigorífico.`,
+            error: `Não é possível remover. Existem ${consultasVinculadas} registro(s) de abate vinculados a este frigorífico.`,
         }
     }
 
