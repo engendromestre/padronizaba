@@ -167,41 +167,62 @@ test("permite vincular o mesmo grupo a mais de um cliente", async ({ page }) => 
     const groupIdWhatsapp = `grupo-e2e-${Date.now()}`
     const dadosGrupo = { groupIdWhatsapp, nomeGrupo: "Grupo compartilhado E2E" }
 
-    const primeiroVinculo = await api.post("/api/clientes/cliente-test/grupos", {
-        data: dadosGrupo,
-    })
-    expect(primeiroVinculo.status()).toBe(201)
-    const primeiro = await primeiroVinculo.json() as { id: string }
+    try {
+        await prisma.evolutionGrupoCache.create({
+            data: { ...dadosGrupo, visivelParaVinculo: true },
+        })
 
-    const segundoVinculo = await api.post("/api/clientes/cliente-parceiro-test/grupos", {
-        data: { ...dadosGrupo, isentoComplementoTaxaMin: true },
-    })
-    expect(segundoVinculo.status()).toBe(201)
-    const segundo = await segundoVinculo.json() as { id: string; isentoComplementoTaxaMin: boolean }
-    expect(segundo.isentoComplementoTaxaMin).toBe(true)
-    expect(segundo.id).not.toBe(primeiro.id)
+        const primeiroVinculo = await api.post("/api/clientes/cliente-test/grupos", {
+            data: dadosGrupo,
+        })
+        expect(primeiroVinculo.status()).toBe(201)
+        const primeiro = await primeiroVinculo.json() as { id: string }
 
-    const clientes = await api.get("/api/grupos")
-    expect(clientes.ok()).toBeTruthy()
-    const clientesComGrupos = await clientes.json() as {
-        id: string
-        grupos: { groupIdWhatsapp: string }[]
-    }[]
-    expect(clientesComGrupos.find((cliente) => cliente.id === "cliente-test")
-        ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
-    expect(clientesComGrupos.find((cliente) => cliente.id === "cliente-parceiro-test")
-        ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
+        const segundoVinculo = await api.post("/api/clientes/cliente-parceiro-test/grupos", {
+            data: { ...dadosGrupo, isentoComplementoTaxaMin: true },
+        })
+        expect(segundoVinculo.status()).toBe(201)
+        const segundo = await segundoVinculo.json() as { id: string; isentoComplementoTaxaMin: boolean }
+        expect(segundo.isentoComplementoTaxaMin).toBe(true)
+        expect(segundo.id).not.toBe(primeiro.id)
 
-    const desvincular = await api.delete(
-        `/api/clientes/cliente-test/grupos/${primeiro.id}`
-    )
-    expect(desvincular.ok()).toBeTruthy()
+        const clientes = await api.get("/api/grupos")
+        expect(clientes.ok()).toBeTruthy()
+        const clientesComGrupos = await clientes.json() as {
+            id: string
+            grupos: { groupIdWhatsapp: string }[]
+        }[]
+        for (const id of ["cliente-test", "cliente-parceiro-test"]) {
+            expect(clientesComGrupos.find((cliente) => cliente.id === id)
+                ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
+        }
 
-    const primeiroCliente = await api.get("/api/clientes/cliente-test/grupos")
-    const segundoCliente = await api.get("/api/clientes/cliente-parceiro-test/grupos")
-    expect((await primeiroCliente.json() as unknown[])).toHaveLength(0)
-    expect((await segundoCliente.json() as { id: string }[]).map((grupo) => grupo.id))
-        .toContain(segundo.id)
+        await prisma.evolutionGrupoCache.update({
+            where: { groupIdWhatsapp },
+            data: { visivelParaVinculo: false },
+        })
+        const clientesAposDesabilitar = await api.get("/api/grupos")
+        expect(clientesAposDesabilitar.ok()).toBeTruthy()
+        const clientesSemGrupo = await clientesAposDesabilitar.json() as typeof clientesComGrupos
+        for (const id of ["cliente-test", "cliente-parceiro-test"]) {
+            expect(clientesSemGrupo.find((cliente) => cliente.id === id)
+                ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(false)
+        }
+
+        const desvincular = await api.delete(
+            `/api/clientes/cliente-test/grupos/${primeiro.id}`
+        )
+        expect(desvincular.ok()).toBeTruthy()
+
+        const primeiroCliente = await api.get("/api/clientes/cliente-test/grupos")
+        const segundoCliente = await api.get("/api/clientes/cliente-parceiro-test/grupos")
+        expect((await primeiroCliente.json() as unknown[])).toHaveLength(0)
+        expect((await segundoCliente.json() as { id: string }[]).map((grupo) => grupo.id))
+            .toContain(segundo.id)
+    } finally {
+        await prisma.grupoWhatsapp.deleteMany({ where: { groupIdWhatsapp } })
+        await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp } })
+    }
 })
 
 test("rejeita vínculo inválido e atualiza a isenção sem duplicar", async ({ page }) => {

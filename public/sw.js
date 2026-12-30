@@ -3,6 +3,7 @@
 
 const CACHE_NAME = "padroniza-v3"
 const SYNC_TAG = "sync-consultas"
+const fazendasEmSincronizacao = new Map()
 
 const ASSETS_ESTATICOS = [
     "/",
@@ -123,38 +124,133 @@ async function cacheFirst(request) {
 // Sincronização de consultas pendentes
 // IMPORTANTE: cada consulta deve ter usuarioId para evitar sincronização cruzada entre usuários
 async function sincronizarConsultas() {
-    let pendentes
+    let pendentes, fazendas
     try {
+        fazendas = await lerFazendasLocais()
         pendentes = await lerConsultasPendentes()
     } catch (err) {
-        console.error("[SW] Erro ao ler consultas pendentes:", err)
-        return
+        console.error("[SW] Erro ao ler pendências:", err)
+        throw err
     }
 
-    if (pendentes.length === 0) return
-
-    const resultados = await Promise.allSettled(
-        pendentes.map((consulta) => enviarConsulta(consulta))
+    const resultadosFazendas = await Promise.allSettled(
+        fazendas.filter((fazenda) => !fazenda.sincronizada).map(sincronizarFazenda)
     )
 
+    const resultados = await Promise.allSettled(
+        pendentes.map(async (consulta) => {
+            const fazenda = await buscarFazendaLocal(consulta.fazendaId)
+            if (fazenda && !fazenda.sincronizada) await sincronizarFazenda(fazenda)
+            return enviarConsulta(consulta)
+        })
+    )
+
+    let sincronizadas = 0
+    let falhaRemocao = false
     for (let i = 0; i < resultados.length; i++) {
+        const consulta = pendentes[i]
         if (resultados[i].status === "fulfilled") {
             try {
-                await removerConsultaPendente(pendentes[i].id)
+                await removerConsultaPendente(consulta.id)
+                sincronizadas++
             } catch (err) {
-                console.error("[SW] Erro ao remover consulta pendente:", pendentes[i].id, err)
+                console.error("[SW] Erro ao remover consulta pendente:", consulta.id, err)
+                falhaRemocao = true
+                const motivo = "Registro enviado, mas não foi possível atualizar a fila neste aparelho."
+                try {
+                    await registrarErroConsulta(consulta.id, motivo)
+                } catch (erroLocal) {
+                    console.error("[SW] Erro ao registrar falha do abate:", erroLocal)
+                }
+                await notificarConsulta("CONSULTA_SYNC_FALHOU", consulta, motivo)
+                continue
             }
+            await notificarConsulta("CONSULTA_SINCRONIZADA", consulta)
         } else {
-            console.warn("[SW] Falha ao sincronizar consulta:", pendentes[i].id, resultados[i].reason)
+            const erro = resultados[i].reason
+            console.warn("[SW] Falha ao sincronizar consulta:", consulta.id, erro)
+            const motivo = erro instanceof TypeError
+                ? "Sem conexão com o servidor. Tente novamente quando houver rede."
+                : erro instanceof Error ? erro.message : "Não foi possível sincronizar o registro de abate."
+            try {
+                await registrarErroConsulta(consulta.id, motivo)
+            } catch (erroLocal) {
+                console.error("[SW] Erro ao registrar falha do abate:", erroLocal)
+            }
+            await notificarConsulta("CONSULTA_SYNC_FALHOU", consulta, motivo)
         }
     }
 
-    const sincronizadas = resultados.filter((r) => r.status === "fulfilled").length
     if (sincronizadas > 0) {
         const clients = await self.clients.matchAll()
         clients.forEach((client) =>
             client.postMessage({ type: "SYNC_COMPLETO", sincronizadas })
         )
+    }
+
+    if (falhaRemocao || [...resultadosFazendas, ...resultados].some(
+        (r) => r.status === "rejected" && r.reason?.retryable !== false
+    )) {
+        throw new Error("Ainda há pendências para sincronizar.")
+    }
+}
+
+async function notificarConsulta(type, consulta, mensagem) {
+    const clients = await self.clients.matchAll()
+    clients.forEach((client) => client.postMessage({
+        type, id: consulta.id, offlineUserId: consulta.offlineUserId, mensagem,
+    }))
+}
+
+async function notificarFazenda(type, fazenda, mensagem) {
+    const clients = await self.clients.matchAll()
+    clients.forEach((client) => client.postMessage({
+        type, id: fazenda.id, offlineUserId: fazenda.offlineUserId, mensagem,
+    }))
+}
+
+function sincronizarFazenda(fazenda) {
+    const emAndamento = fazendasEmSincronizacao.get(fazenda.id)
+    if (emAndamento) return emAndamento
+    const operacao = enviarFazenda(fazenda).finally(() => fazendasEmSincronizacao.delete(fazenda.id))
+    fazendasEmSincronizacao.set(fazenda.id, operacao)
+    return operacao
+}
+
+async function enviarFazenda(fazenda) {
+    try {
+        const res = await fetch("/api/fazendas/sincronizar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(fazenda),
+        })
+        if (!res.ok) {
+            const mensagens = {
+                400: "Dados da fazenda ou cidade inválidos. Contate um administrador.",
+                401: "Sessão expirada. Entre novamente com o usuário que cadastrou a fazenda.",
+                403: "Sessão ou permissão inválida. Entre com o usuário que cadastrou a fazenda.",
+                404: "Cliente não encontrado ou inativo. Contate um administrador.",
+                409: "Conflito no cadastro da fazenda. Contate um administrador.",
+                429: "Muitas tentativas. Tente novamente mais tarde.",
+            }
+            const erro = new Error(mensagens[res.status] ?? "Não foi possível conectar ao servidor. Tente novamente.")
+            erro.retryable = res.status >= 500 || res.status === 408 || res.status === 429
+            throw erro
+        }
+        await marcarFazendaSincronizada(fazenda.id)
+        await notificarFazenda("FAZENDA_SINCRONIZADA", fazenda)
+    } catch (err) {
+        console.error("[SW] Erro ao sincronizar fazenda:", fazenda.id, err)
+        const motivo = err instanceof TypeError
+            ? "Sem conexão com o servidor. Tente novamente quando houver rede."
+            : err instanceof Error ? err.message : "Não foi possível sincronizar a fazenda. Tente novamente."
+        try {
+            await registrarErroFazenda(fazenda.id, motivo)
+        } catch (erroLocal) {
+            console.error("[SW] Erro ao registrar falha da fazenda:", erroLocal)
+        }
+        await notificarFazenda("FAZENDA_SYNC_FALHOU", fazenda, motivo)
+        throw err
     }
 }
 
@@ -167,11 +263,87 @@ async function enviarConsulta(consulta) {
     })
 
     if (!res.ok) {
-        const erroTexto = await res.text()
-        throw new Error(`Erro ${res.status}: ${erroTexto}`)
+        const mensagens = {
+            400: "Dados do abate recusados. Contate um administrador.",
+            401: "Sessão expirada. Entre novamente com o usuário que registrou o abate.",
+            403: "Sessão ou permissão inválida. Entre com o usuário que registrou o abate.",
+            404: "Dados do abate não encontrados. Contate um administrador.",
+            409: "Conflito no registro de abate. Contate um administrador.",
+            422: "Um ou mais grupos do abate não estão habilitados ou disponíveis. Contate um administrador para reativá-los e tente novamente.",
+            429: "Muitas tentativas. Tente novamente mais tarde.",
+        }
+        const erro = new Error(mensagens[res.status] ?? "Não foi possível sincronizar o registro de abate. Tente novamente.")
+        erro.retryable = res.status >= 500 || res.status === 408 || res.status === 429
+        throw erro
     }
 
     return res.json()
+}
+
+function abrirFazendasDB() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open("padroniza-fazendas", 1)
+        req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains("fazendas")) {
+                req.result.createObjectStore("fazendas", { keyPath: "id" })
+            }
+        }
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+        req.onblocked = () => reject(new Error("Banco de fazendas bloqueado."))
+    })
+}
+
+async function lerFazendasLocais() {
+    const db = await abrirFazendasDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("fazendas", "readonly")
+        const req = tx.objectStore("fazendas").getAll()
+        tx.oncomplete = () => { db.close(); resolve(req.result) }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Leitura cancelada.")) }
+    })
+}
+
+async function buscarFazendaLocal(id) {
+    const db = await abrirFazendasDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("fazendas", "readonly")
+        const req = tx.objectStore("fazendas").get(id)
+        tx.oncomplete = () => { db.close(); resolve(req.result) }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Leitura cancelada.")) }
+    })
+}
+
+async function marcarFazendaSincronizada(id) {
+    const db = await abrirFazendasDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("fazendas", "readwrite")
+        const store = tx.objectStore("fazendas")
+        const req = store.get(id)
+        req.onsuccess = () => {
+            if (req.result) store.put({ ...req.result, sincronizada: true, erroSincronizacao: null })
+        }
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Gravação cancelada.")) }
+    })
+}
+
+async function registrarErroFazenda(id, motivo) {
+    const db = await abrirFazendasDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("fazendas", "readwrite")
+        const store = tx.objectStore("fazendas")
+        const req = store.get(id)
+        req.onsuccess = () => {
+            if (req.result && !req.result.sincronizada) store.put({ ...req.result, erroSincronizacao: motivo })
+        }
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Gravação cancelada.")) }
+    })
 }
 
 // IndexedDB helpers com tratamento de erro
@@ -185,6 +357,7 @@ function abrirDB() {
         }
         req.onsuccess = () => resolve(req.result)
         req.onerror = () => reject(req.error)
+        req.onblocked = () => reject(new Error("Banco offline bloqueado."))
     })
 }
 
@@ -193,8 +366,24 @@ async function lerConsultasPendentes() {
     return new Promise((resolve, reject) => {
         const tx = db.transaction("consultas-pendentes", "readonly")
         const req = tx.objectStore("consultas-pendentes").getAll()
-        req.onsuccess = () => resolve(req.result)
-        req.onerror = () => reject(req.error)
+        tx.oncomplete = () => { db.close(); resolve(req.result) }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Leitura cancelada.")) }
+    })
+}
+
+async function registrarErroConsulta(id, motivo) {
+    const db = await abrirDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("consultas-pendentes", "readwrite")
+        const store = tx.objectStore("consultas-pendentes")
+        const req = store.get(id)
+        req.onsuccess = () => {
+            if (req.result) store.put({ ...req.result, erroSincronizacao: motivo })
+        }
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Gravação cancelada.")) }
     })
 }
 
@@ -203,7 +392,8 @@ async function removerConsultaPendente(id) {
     return new Promise((resolve, reject) => {
         const tx = db.transaction("consultas-pendentes", "readwrite")
         tx.objectStore("consultas-pendentes").delete(id)
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Remoção cancelada.")) }
     })
 }

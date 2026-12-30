@@ -8,6 +8,21 @@ type RegistroComSync = ServiceWorkerRegistration & {
     sync?: { register(tag: string): Promise<void> }
 }
 
+export async function sincronizarAgora(): Promise<void> {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+        throw new Error("Este navegador não disponibiliza a sincronização.")
+    }
+
+    const registro = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<never>((_, rejeitar) =>
+            setTimeout(() => rejeitar(new Error("Sincronização indisponível. Tente novamente.")), ESPERA_SW_MS)
+        ),
+    ])
+    if (!registro.active) throw new Error("Sincronização indisponível. Tente novamente.")
+    registro.active.postMessage({ type: "FORCE_SYNC" })
+}
+
 /**
  * Pede ao service worker para enviar a fila de consultas pendentes.
  * Nunca lança erro nem trava: a consulta já está salva no aparelho, e este
@@ -56,6 +71,10 @@ export function useSincronizarAoVoltarOnline(): void {
         if (navigator.onLine) pedir()
 
         window.addEventListener("online", pedir)
-        return () => window.removeEventListener("online", pedir)
+        navigator.serviceWorker.addEventListener("controllerchange", pedir)
+        return () => {
+            window.removeEventListener("online", pedir)
+            navigator.serviceWorker.removeEventListener("controllerchange", pedir)
+        }
     }, [])
 }

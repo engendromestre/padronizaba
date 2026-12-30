@@ -20,7 +20,7 @@ export async function GET(
             frigorifico: { include: { cidade: { include: { estado: true } } } },
             categoriaAnimal: true,
             consultor: { select: { id: true, nome: true } },
-            // Grupos que devem receber a mensagem: dono + parceiros (calculado no POST)
+            // Grupos selecionados no registro de abate.
             gruposNotificados: {
                 where: { ativo: true, deletedAt: null },
                 select: { id: true, nomeGrupo: true, groupIdWhatsapp: true },

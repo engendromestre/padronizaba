@@ -24,6 +24,7 @@ interface ComboboxFieldProps {
     emptyMessage?: string
     loading?: boolean
     className?: string
+    wrapOptions?: boolean
 }
 
 export function ComboboxField({
@@ -39,6 +40,7 @@ export function ComboboxField({
     emptyMessage = "Nenhuma opção disponível.",
     loading = false,
     className,
+    wrapOptions = false,
 }: ComboboxFieldProps) {
     const [aberto, setAberto] = useState(false)
     const [busca, setBusca] = useState("")
@@ -109,7 +111,9 @@ export function ComboboxField({
                     tabIndex={0}
                     aria-haspopup="dialog"
                     aria-expanded={aberto}
-                    aria-label={selecionado ? `${label}: ${selecionado.label}` : `${label}: ${placeholder}`}
+                    aria-label={selecionado
+                        ? `${label}: ${selecionado.label}${wrapOptions && selecionado.sublabel ? ` — ${selecionado.sublabel}` : ""}`
+                        : `${label}: ${placeholder}`}
                     onClick={() => setAberto((prev) => !prev)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -190,14 +194,15 @@ export function ComboboxField({
                                         <button
                                             key={opt.value}
                                             type="button"
+                                            aria-label={wrapOptions && opt.sublabel ? `${opt.label} — ${opt.sublabel}` : undefined}
                                             onClick={() => selecionar(opt.value)}
                                             className={`w-full flex min-h-14 items-center justify-between rounded-lg px-4 py-3 text-left text-sm transition-colors cursor-pointer
                                                 ${isSelected ? "bg-primary/5 text-primary font-semibold" : "text-foreground hover:bg-muted/5"}`}
                                         >
                                             <div className="flex flex-col min-w-0">
-                                                <span className="truncate">{opt.label}</span>
+                                                <span className={wrapOptions ? "break-words" : "truncate"}>{opt.label}</span>
                                                 {opt.sublabel && (
-                                                    <span className="text-xs text-muted truncate">{opt.sublabel}</span>
+                                                    <span className={`text-xs text-muted ${wrapOptions ? "break-words" : "truncate"}`}>{opt.sublabel}</span>
                                                 )}
                                             </div>
                                             {isSelected && <Check size={14} strokeWidth={3} className="shrink-0 ml-2" />}

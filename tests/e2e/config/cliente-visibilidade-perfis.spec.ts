@@ -220,7 +220,7 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         await consultorPage.setViewportSize({ width: 375, height: 667 })
         const nomeGrupoSelecionado = consultorPage.getByText(nomeGrupo, { exact: true })
         await expect(nomeGrupoSelecionado).toBeVisible()
-        await expect(nomeGrupoSelecionado.locator("..")).toHaveText(nomeGrupo)
+        await expect(nomeGrupoSelecionado.locator("..").getByText(`Produtores: ${nomeCliente}`, { exact: true })).toBeVisible()
 
         for (const recurso of ["fazendas", "consultas"]) {
             const resposta = await consultorContext.request.get(
