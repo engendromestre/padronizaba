@@ -103,11 +103,11 @@ export function filtroFazendas(user: { role: string; empresaId?: string | null; 
         case "SUPER_ADMIN":
             return {}
         case "ADMIN":
-            return { cliente: { empresaId: user.empresaId! } }
+            return { clientes: { some: { cliente: { empresaId: user.empresaId!, deletedAt: null } } } }
         case "CONSULTOR":
-            return { cliente: { empresaId: user.empresaId! } }
+            return { clientes: { some: { cliente: { empresaId: user.empresaId!, deletedAt: null } } } }
         case "CLIENTE":
-            return { clienteId: user.clienteId! }
+            return { clientes: { some: { clienteId: user.clienteId! } } }
         default:
             return { id: "none" }
     }

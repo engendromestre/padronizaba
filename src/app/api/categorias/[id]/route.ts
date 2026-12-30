@@ -83,7 +83,7 @@ export async function DELETE(
 
     if (consultasVinculadas > 0) {
         return NextResponse.json(
-            { error: `Não é possível remover. Existem ${consultasVinculadas} consulta(s) vinculadas a esta categoria.` },
+            { error: `Não é possível remover. Existem ${consultasVinculadas} registro(s) de abate vinculados a esta categoria.` },
             { status: 409 }
         )
     }

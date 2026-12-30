@@ -7,6 +7,11 @@ export async function GET() {
   const session = await auth()
   if (!session?.user) return new NextResponse("Unauthorized", { status: 401 })
 
+  const habilitados = await prisma.evolutionGrupoCache.findMany({
+    where: { visivelParaVinculo: true },
+    select: { groupIdWhatsapp: true },
+  })
+
   const clientes = await prisma.cliente.findMany({
     where: {
       ...filtroClientes(session.user),
@@ -14,9 +19,16 @@ export async function GET() {
       deletedAt: null,
     },
     include: {
-      fazendas: { where: { deletedAt: null } },
+      fazendas: {
+        where: { fazenda: { deletedAt: null } },
+        include: {
+          fazenda: {
+            include: { cidade: { select: { nome: true, estado: { select: { uf: true } } } } },
+          },
+        },
+      },
       grupos: {
-        where: { grupo: { ativo: true, deletedAt: null } },
+        where: { grupo: { ativo: true, deletedAt: null, groupIdWhatsapp: { in: habilitados.map((grupo) => grupo.groupIdWhatsapp) } } },
         include: {
           grupo: {
             select: { id: true, nomeGrupo: true, groupIdWhatsapp: true },
@@ -27,8 +39,9 @@ export async function GET() {
     orderBy: { nomeProdutor: "asc" },
   })
 
-  return NextResponse.json(clientes.map(({ grupos, ...cliente }) => ({
+  return NextResponse.json(clientes.map(({ grupos, fazendas, ...cliente }) => ({
     ...cliente,
+    fazendas: fazendas.map(({ fazenda }) => fazenda),
     grupos: grupos.map(({ grupo }) => grupo),
   })))
 }

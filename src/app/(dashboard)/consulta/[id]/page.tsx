@@ -80,7 +80,7 @@ G - ${consulta.bezerrosG}
             <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-4 z-10">
                 <div className="max-w-lg mx-auto flex items-center gap-3">
                     <Link href="/dashboard" className="text-gray-400 hover:text-gray-600">←</Link>
-                    <h1 className="text-lg font-semibold text-gray-900">Detalhes da Consulta</h1>
+                    <h1 className="text-lg font-semibold text-gray-900">Detalhes do registro de abate</h1>
                 </div>
             </div>
 

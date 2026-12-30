@@ -2,6 +2,7 @@
 "use client"
 
 import { PageHeader } from "@/components/layout/PageHeader"
+import { LoadMoreButton } from "@/components/ui/LoadMoreButton"
 import { RefreshCw, UserPlus } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { VincularClientesModal } from "./VincularClientesModal"
@@ -323,14 +324,10 @@ export function GruposWhatsappCurador() {
                             <p className="text-sm text-muted text-center py-8">Nenhum grupo encontrado.</p>
                         )}
                         {hasMore && (
-                            <button
-                                type="button"
+                            <LoadMoreButton
                                 onClick={() => void carregar(offsetRef.current)}
-                                disabled={carregandoMais}
-                                className="w-full mt-3 py-3 border-2 border-gray-300 text-gray-500 text-center rounded-xl text-sm font-bold bg-white disabled:opacity-50"
-                            >
-                                {carregandoMais ? "Carregando..." : "Carregar mais resultados"}
-                            </button>
+                                loading={carregandoMais}
+                            />
                         )}
                     </div>
                 )}

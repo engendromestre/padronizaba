@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { PageHeader } from "../../../components/layout/PageHeader"
 import { DashboardClient } from "./_components/DashboardClient"
 import { filtroConsultas } from "@/lib/permissoes"
+import { FazendasPendentes } from "./_components/FazendasPendentes"
 
 
 export default async function DashboardPage() {
@@ -38,10 +39,11 @@ export default async function DashboardPage() {
       <PageHeader
         title={`Olá, ${primeiroNome}! 👋`}
         subtitle="Painel de Controle"
-        action={{ label: "Nova", href: "/consulta/nova" }}
+        action={{ label: "Novo registro", href: "/consulta/nova" }}
       />
 
       <div className="max-w-lg mx-auto px-4 pt-4">
+        <FazendasPendentes usuarioId={session.user.id} />
         <DashboardClient consultas={consultas} />
       </div>
 

@@ -15,13 +15,16 @@ import { ConsultaEnviada, Etapa6Confirmacao } from "@/app/(dashboard)/consulta/_
 
 import { useSidebar } from "@/components/layout/SidebarContext"
 import { FormProgress } from "@/components/ui/FormProgress"
+import { buscarFazendaLocal } from "@/lib/offline/fazendasDb"
+import { localizarGrupoConsulta } from "@/lib/grupos-consulta"
 import { solicitarSincronizacao, useSincronizarAoVoltarOnline } from "@/lib/offline/sincronizacao"
 import { calcularTotais, ConsultaForm, consultaSchema } from "@/lib/schemas/consulta"
 import { salvarConsultaOffline } from "@/lib/schemas/offlineDb"
 import { CAMPOS_POR_ETAPA, ETAPA_CONFIRMACAO, TOTAL_ETAPAS, VALORES_RESET_PRODUCAO } from "../_constants/formConfig"
 import { useListas } from "../_hooks/useListas"
+import { useLocalidades } from "../_hooks/useLocalidades"
 
-// O timeout é curto de propósito, mas só é seguro porque o POST leva o mesmo `id` da cópia
+// O timeout é curto de propósito, mas só é seguro porque o POST leva o mesmo `offlineId` da cópia
 // offline: se a resposta se perder, o reenvio feito pelo service worker é reconhecido
 // pelo servidor em vez de criar uma segunda consulta.
 const TIMEOUT_ENVIO_MS = 8000
@@ -29,7 +32,7 @@ const TIMEOUT_ENVIO_MS = 8000
 // Respostas 4xx que não significam "dado inválido": sessão expirada, timeout, limite de uso.
 const STATUS_4XX_TRANSITORIOS = [401, 408, 429]
 
-type ResultadoEnvio = "enviado" | "recusado" | "falha"
+type ResultadoEnvio = "enviado" | "recusado" | "grupos-indisponiveis" | "falha"
 
 type ConsultaComId = ConsultaEnviada & { id: string }
 
@@ -56,6 +59,7 @@ async function enviarConsultaOnline(dados: ConsultaComId): Promise<ResultadoEnvi
     })
 
     if (res.ok) return "enviado"
+    if (res.status === 422) return "grupos-indisponiveis"
 
     const dadoRecusado =
       res.status >= 400 && res.status < 500 && !STATUS_4XX_TRANSITORIOS.includes(res.status)
@@ -81,6 +85,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
 
   const { isCollapsed } = useSidebar()
   const listas = useListas(usuarioId)
+  const { localidades, aviso: avisoLocalidades } = useLocalidades()
   useSincronizarAoVoltarOnline()
 
   // Um único ID por consulta, reaproveitado em qualquer reenvio (novo toque em "Salvar",
@@ -139,13 +144,34 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
     setErro("")
 
     try {
+      const gruposVinculados = listas.clientes.flatMap((cliente) => cliente.grupos)
+      if (data.grupoWhatsappId.some((id) => !localizarGrupoConsulta(id, listas.gruposParceria, gruposVinculados))) {
+        setEtapa(1)
+        setErro("Um ou mais grupos selecionados não estão disponíveis. Revise a seleção na identificação.")
+        return
+      }
+
+      const id = obterIdConsulta()
       const dataFinal = {
         ...data,
         ...calcularTotais(data),
-        id: obterIdConsulta(),
+        id,
+        offlineId: id,
+        offlineUserId: usuarioId,
       } as ConsultaComId
 
-      const resultado = await enviarConsultaOnline(dataFinal)
+      let fazendaLocal
+      try {
+        fazendaLocal = await buscarFazendaLocal(dataFinal.fazendaId)
+      } catch (error) {
+        console.error("Erro ao verificar fazenda local:", error)
+        setErro("Não foi possível verificar a sincronização da fazenda. Tente novamente.")
+        return
+      }
+
+      const resultado = fazendaLocal && !fazendaLocal.sincronizada
+        ? "falha"
+        : await enviarConsultaOnline(dataFinal)
 
       if (resultado === "enviado") {
         exibirConfirmacao(dataFinal, false)
@@ -153,7 +179,14 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
       }
 
       if (resultado === "recusado") {
-        setErro("O servidor recusou a consulta. Verifique os dados e tente novamente.")
+        setErro("O servidor recusou o registro de abate. Verifique os dados e tente novamente.")
+        return
+      }
+
+      if (resultado === "grupos-indisponiveis") {
+        listas.atualizar()
+        setEtapa(1)
+        setErro("Um ou mais grupos selecionados não estão habilitados ou disponíveis. Revise a seleção na identificação.")
         return
       }
 
@@ -165,7 +198,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
           _savedAt: new Date().toISOString(),
         })
       } catch {
-        setErro("Não foi possível salvar a consulta neste aparelho. Mantenha esta tela aberta e tente novamente.")
+        setErro("Não foi possível salvar o registro de abate neste aparelho. Mantenha esta tela aberta e tente novamente.")
         return
       }
 
@@ -189,7 +222,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
           <button onClick={() => router.back()} className="p-2 -ml-2 text-muted hover:text-primary transition-colors">
             <ChevronLeft size={24} />
           </button>
-          <h1 className="text-xl font-bold text-foreground">Nova Consulta</h1>
+          <h1 className="text-xl font-bold text-foreground">Novo registro de abate</h1>
         </div>
       </div>
 
@@ -211,10 +244,29 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
           </div>
         )}
 
+        {etapa !== ETAPA_CONFIRMACAO && listas.status === "cache_desatualizado" && (
+          <div role="alert" className="p-4 bg-amber-50 border border-amber-100 text-amber-700 rounded-2xl text-sm font-medium">
+            A cópia dos grupos neste aparelho precisa ser atualizada. Conecte-se à internet para carregar os grupos habilitados.
+          </div>
+        )}
+
+        {etapa !== ETAPA_CONFIRMACAO && listas.status === "cache_parcial" && (
+          <div role="alert" className="p-4 bg-amber-50 border border-amber-100 text-amber-700 rounded-2xl text-sm font-medium">
+            A lista offline de grupos parceiros está incompleta. Conecte-se para atualizá-la.
+          </div>
+        )}
+
+        {etapa !== ETAPA_CONFIRMACAO && listas.erroFazendas && (
+          <div role="alert" className="p-4 bg-amber-50 border border-amber-100 text-amber-700 rounded-2xl text-sm font-medium">
+            {listas.erroFazendas}
+          </div>
+        )}
+
         {etapa === ETAPA_CONFIRMACAO && consultaEnviada ? (
           <Etapa6Confirmacao
             dados={consultaEnviada}
             clientes={listas.clientes}
+            gruposParceria={listas.gruposParceria}
             frigorificos={listas.frigorificos}
             categorias={listas.categorias}
             salvoOffline={salvoOffline}
@@ -226,8 +278,13 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
                 {etapa === 1 && (
                   <Etapa1Identificacao
                     clientes={listas.clientes}
+                    gruposParceria={listas.gruposParceria}
                     frigorificos={listas.frigorificos}
                     categorias={listas.categorias}
+                    usuarioId={usuarioId}
+                    localidades={localidades}
+                    avisoLocalidades={avisoLocalidades}
+                    onFazendaSalva={listas.adicionarFazendaLocal}
                   />
                 )}
                 {etapa === 2 && <Etapa2Peso />}
@@ -260,7 +317,7 @@ export default function NovaConsultaPage({ usuarioId }: NovaConsultaPageProps) {
               onClick={iniciarNovaConsulta}
               className="flex-1 py-3.5 rounded-2xl bg-primary text-white font-bold shadow-lg shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-2"
             >
-              <Plus size={20} /> Nova consulta
+              <Plus size={20} /> Novo registro de abate
             </button>
           ) : (
             <>

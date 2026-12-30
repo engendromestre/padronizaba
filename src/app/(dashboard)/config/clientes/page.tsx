@@ -29,7 +29,7 @@ export default async function ClientesPage() {
                 empresa: { select: { nome: true } },
                 _count: { // 💡 Inserido aqui para alimentar a coluna "Vínculos"
                     select: {
-                        fazendas: { where: { deletedAt: null } },
+                        fazendas: { where: { fazenda: { deletedAt: null } } },
                         grupos: { where: { grupo: { deletedAt: null } } },
                         consultas: { where: { deletedAt: null } },
                     }

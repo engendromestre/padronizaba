@@ -64,8 +64,8 @@ async function main() {
         data: {
             id: "fazenda-test",
             nome: "Fazenda Teste",
-            clienteId: cliente.id,
             cidadeId: cidade.id,
+            clientes: { create: { clienteId: cliente.id } },
         },
     })
 

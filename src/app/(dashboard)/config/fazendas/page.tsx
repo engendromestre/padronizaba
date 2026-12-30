@@ -22,7 +22,15 @@ export default async function FazendasPage() {
                 deletedAt: null,
             },
             include: {
-                cliente: { select: { nomeProdutor: true } },
+                clientes: {
+                    where: {
+                        cliente: {
+                            deletedAt: null,
+                            ...(session.user.role === "ADMIN" ? { empresaId: session.user.empresaId ?? "" } : {}),
+                        },
+                    },
+                    include: { cliente: { select: { id: true, nomeProdutor: true } } },
+                },
                 cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
                 _count: { select: { consultas: true } },
             },

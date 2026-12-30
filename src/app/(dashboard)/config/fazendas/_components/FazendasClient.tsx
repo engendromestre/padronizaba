@@ -230,7 +230,7 @@ export function FazendasClient({ initialData, initialHasMore, clientes, estados 
                         <p>
                             Tem certeza que deseja excluir{" "}
                             <strong>&ldquo;{confirmDelete.fazenda?.nome}&rdquo;</strong>?{" "}
-                            A exclusão será bloqueada se houver consultas vinculadas.
+                            A exclusão será bloqueada se houver registros de abate vinculados.
                         </p>
                     }
                     label="Excluir"

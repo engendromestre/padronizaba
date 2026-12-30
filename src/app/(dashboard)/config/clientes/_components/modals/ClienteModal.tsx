@@ -351,7 +351,10 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
 
         if (resFazendas.ok) {
             const dados = await resFazendas.json()
-            setFazendas(Array.isArray(dados) ? dados.filter((fazenda: FazendaItem) => fazenda.clienteId === clienteId) : [])
+            setFazendas(Array.isArray(dados)
+                ? dados.filter((fazenda: FazendaItem) =>
+                    fazenda.clientes.some(({ clienteId: vinculoClienteId }) => vinculoClienteId === clienteId))
+                : [])
         }
 
         if (resEstados.ok) {

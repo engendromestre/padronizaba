@@ -26,6 +26,15 @@ export async function GET(req: Request) {
 
     const search = searchParams.get("search")?.trim() ?? ""
     const paginada = pagination.requested || searchParams.has("search")
+    const clienteVinculoWhere = {
+        deletedAt: null,
+        ...(session.user.role === "ADMIN" || session.user.role === "CONSULTOR"
+            ? { empresaId: session.user.empresaId ?? "" }
+            : {}),
+        ...(session.user.role === "CLIENTE"
+            ? { id: session.user.clienteId ?? "" }
+            : {}),
+    }
     const fazendas = await prisma.fazenda.findMany({
         where: {
             ...filtroFazendas(session.user),
@@ -33,14 +42,26 @@ export async function GET(req: Request) {
             ...(search ? {
                 OR: [
                     { nome: { contains: search, mode: "insensitive" } },
-                    { cliente: { nomeProdutor: { contains: search, mode: "insensitive" } } },
+                    {
+                        clientes: {
+                            some: {
+                                cliente: {
+                                    ...clienteVinculoWhere,
+                                    nomeProdutor: { contains: search, mode: "insensitive" },
+                                },
+                            },
+                        },
+                    },
                     { cidade: { is: { nome: { contains: search, mode: "insensitive" } } } },
                     { cidade: { is: { estado: { uf: { contains: search, mode: "insensitive" } } } } },
                 ],
             } : {}),
         },
         include: {
-            cliente: { select: { nomeProdutor: true } },
+            clientes: {
+                where: { cliente: clienteVinculoWhere },
+                include: { cliente: { select: { id: true, nomeProdutor: true } } },
+            },
             cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
             _count: { select: { consultas: true } },
         },
@@ -76,9 +97,15 @@ export async function POST(req: Request) {
     }
 
     const fazenda = await prisma.fazenda.create({
-        data: { nome: nome.trim(), clienteId, cidadeId: cidadeId || null },
+        data: {
+            nome: nome.trim(),
+            cidadeId: cidadeId || null,
+            clientes: { create: { clienteId } },
+        },
         include: {
-            cliente: { select: { nomeProdutor: true } },
+            clientes: {
+                include: { cliente: { select: { id: true, nomeProdutor: true } } },
+            },
             cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
             _count: { select: { consultas: true } },
         },

@@ -21,7 +21,7 @@ export function FormProgress({ etapaAtual, totalEtapas }: FormProgressProps) {
       <div className="flex items-end justify-between px-1">
         <div className="space-y-0.5">
           <p className="text-[10px] font-bold text-muted uppercase tracking-widest">
-            Progresso da Consulta
+            Progresso do registro de abate
           </p>
           <h2 className="text-lg font-black text-foreground leading-none">
             {etapas[etapaAtual - 1]}

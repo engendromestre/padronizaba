@@ -64,7 +64,7 @@ export function createColumns({ onView, onEdit, onDelete }: ColumnActions): Colu
                             <MessagesSquare size={13} /> {contagem.grupos ?? 0} grupo(s)
                         </span>
                         <span className="inline-flex items-center gap-1">
-                            <ClipboardList size={13} /> {contagem.consultas ?? 0} consulta(s)
+                            <ClipboardList size={13} /> {contagem.consultas ?? 0} abate(s)
                         </span>
                     </div>
                 )

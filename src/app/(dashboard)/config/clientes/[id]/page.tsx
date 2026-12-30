@@ -27,7 +27,7 @@ export default async function ClienteDetalhesPage({ params }: ClienteDetalhesPag
                 empresa: { select: { id: true, nome: true } },
                 _count: {
                     select: {
-                        fazendas: { where: { deletedAt: null } },
+                        fazendas: { where: { fazenda: { deletedAt: null } } },
                         grupos: { where: { grupo: { deletedAt: null } } },
                         consultas: { where: { deletedAt: null } },
                     },

@@ -5,6 +5,8 @@
 // Cada usuário tem o próprio registro (chave = usuarioId), então quem entra no mesmo
 // aparelho depois nunca lê as listas de outra pessoa.
 
+import { GrupoConsulta, gruposConsultaSchema } from "@/lib/grupos-consulta"
+
 // TODO: troque por tipos reais (Grupo, Frigorifico, Categoria) quando estiverem disponíveis.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ItemLista = any
@@ -13,14 +15,20 @@ export interface ListasDeApoio {
     clientes: ItemLista[]
     frigorificos: ItemLista[]
     categorias: ItemLista[]
+    gruposParceria: GrupoConsulta[]
 }
 
-export interface ListasSalvas extends ListasDeApoio {
+export interface ListasSalvas extends Omit<ListasDeApoio, "gruposParceria"> {
     salvoEm: string
+    gruposVerificados: boolean
+    gruposParceria: GrupoConsulta[] | null
 }
 
-interface RegistroListas extends ListasSalvas {
+interface RegistroListas extends Omit<ListasDeApoio, "gruposParceria"> {
     usuarioId: string
+    salvoEm: string
+    versaoGrupos?: number
+    gruposParceria?: GrupoConsulta[]
 }
 
 const DB_NAME = "padroniza-lookups"
@@ -92,6 +100,7 @@ export async function salvarListas(
         usuarioId,
         ...listas,
         salvoEm: new Date().toISOString(),
+        versaoGrupos: 2,
     }
 
     await executar("readwrite", (store) => store.put(registro))
@@ -105,11 +114,14 @@ export async function lerListas(usuarioId: string): Promise<ListasSalvas | null>
 
     if (!registro) return null
 
+    const gruposParceria = gruposConsultaSchema.safeParse(registro.gruposParceria)
     return {
         clientes: registro.clientes,
         frigorificos: registro.frigorificos,
         categorias: registro.categorias,
         salvoEm: registro.salvoEm,
+        gruposVerificados: registro.versaoGrupos === 1 || registro.versaoGrupos === 2,
+        gruposParceria: registro.versaoGrupos === 2 && gruposParceria.success ? gruposParceria.data : null,
     }
 }
 

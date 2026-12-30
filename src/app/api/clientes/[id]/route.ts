@@ -92,7 +92,7 @@ export async function PUT(
                 empresa: { select: { nome: true } },
                 _count: {
                     select: {
-                        fazendas: { where: { deletedAt: null } },
+                        fazendas: { where: { fazenda: { deletedAt: null } } },
                         grupos: { where: { grupo: { deletedAt: null } } },
                         consultas: { where: { deletedAt: null } },
                     },
@@ -150,7 +150,7 @@ export async function DELETE(
 
     if (cliente._count.consultas > 0) {
         return NextResponse.json(
-            { error: `Não é possível remover. Existem ${cliente._count.consultas} consulta(s) vinculadas a este cliente.` },
+            { error: `Não é possível remover. Existem ${cliente._count.consultas} registro(s) de abate vinculados a este cliente.` },
             { status: 409 }
         )
     }

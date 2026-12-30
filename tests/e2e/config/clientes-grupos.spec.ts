@@ -18,6 +18,86 @@ test.afterAll(async () => {
     await prisma.$disconnect()
 })
 
+test("mostra clientes já vinculados primeiro no modal", async ({ page }) => {
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+    const prefixo = `ZZZ cliente vinculado ${Date.now()}`
+    const groupIdWhatsapp = `grupo-ordem-e2e-${Date.now()}`
+    const nomes = Array.from({ length: 4 }, (_, index) =>
+        `${prefixo} ${String(index + 1).padStart(2, "0")}`,
+    )
+    const clienteIds: string[] = []
+
+    await prisma.evolutionGrupoCache.create({
+        data: {
+            groupIdWhatsapp,
+            nomeGrupo: "Grupo ordenação E2E",
+            visivelParaVinculo: true,
+        },
+    })
+
+    try {
+        for (const nomeProdutor of nomes) {
+            const cliente = await prisma.cliente.create({
+                data: {
+                    empresaId: "empresa-test",
+                    nomeProdutor,
+                    documento: null,
+                },
+                select: { id: true },
+            })
+            clienteIds.push(cliente.id)
+        }
+
+        const api = page.context().request
+        const vinculo = await api.post("/api/grupos/vinculos", {
+            data: { groupIdWhatsapp, clientIds: clienteIds },
+        })
+        expect(vinculo.status()).toBe(200)
+
+        for (const [offset, firstName] of [[0, nomes[0]], [2, nomes[2]]] as const) {
+            const params = new URLSearchParams({
+                groupIdWhatsapp,
+                limit: "2",
+                offset: String(offset),
+            })
+            const resposta = await api.get(`/api/grupos/vinculos?${params}`)
+            expect(resposta.ok()).toBeTruthy()
+            const pagina = await resposta.json() as {
+                data: { nomeProdutor: string; vinculado: boolean }[]
+            }
+            expect(pagina.data.map((cliente) => cliente.nomeProdutor)).toEqual([
+                firstName,
+                nomes[offset + 1],
+            ])
+            expect(pagina.data.every((cliente) => cliente.vinculado)).toBe(true)
+        }
+
+        await page.goto("/config/grupos-whatsapp", { waitUntil: "domcontentloaded" })
+        await page.getByPlaceholder("Buscar grupo...").fill("Grupo ordenação E2E")
+        await expect(page.getByText("Grupo ordenação E2E", { exact: true })).toBeVisible()
+        await page.getByRole("button", { name: "Vincular clientes" }).click()
+
+        const dialog = page.getByRole("dialog")
+        const clientesNoModal = dialog.locator("label")
+        for (const [index, nome] of nomes.entries()) {
+            const linha = clientesNoModal.nth(index)
+            await expect(linha).toContainText(nome)
+            await expect(linha.getByRole("checkbox")).toBeChecked()
+            await expect(linha.getByRole("checkbox")).toBeDisabled()
+        }
+    } finally {
+        await prisma.clienteGrupo.deleteMany({
+            where: { grupo: { groupIdWhatsapp } },
+        })
+        await prisma.grupoWhatsapp.deleteMany({ where: { groupIdWhatsapp } })
+        if (clienteIds.length > 0) {
+            await prisma.cliente.deleteMany({ where: { id: { in: clienteIds } } })
+        }
+        await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp } })
+    }
+})
+
 test("vincula vários clientes a um grupo em lote sem duplicar relações", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
 
@@ -87,41 +167,62 @@ test("permite vincular o mesmo grupo a mais de um cliente", async ({ page }) => 
     const groupIdWhatsapp = `grupo-e2e-${Date.now()}`
     const dadosGrupo = { groupIdWhatsapp, nomeGrupo: "Grupo compartilhado E2E" }
 
-    const primeiroVinculo = await api.post("/api/clientes/cliente-test/grupos", {
-        data: dadosGrupo,
-    })
-    expect(primeiroVinculo.status()).toBe(201)
-    const primeiro = await primeiroVinculo.json() as { id: string }
+    try {
+        await prisma.evolutionGrupoCache.create({
+            data: { ...dadosGrupo, visivelParaVinculo: true },
+        })
 
-    const segundoVinculo = await api.post("/api/clientes/cliente-parceiro-test/grupos", {
-        data: { ...dadosGrupo, isentoComplementoTaxaMin: true },
-    })
-    expect(segundoVinculo.status()).toBe(201)
-    const segundo = await segundoVinculo.json() as { id: string; isentoComplementoTaxaMin: boolean }
-    expect(segundo.isentoComplementoTaxaMin).toBe(true)
-    expect(segundo.id).not.toBe(primeiro.id)
+        const primeiroVinculo = await api.post("/api/clientes/cliente-test/grupos", {
+            data: dadosGrupo,
+        })
+        expect(primeiroVinculo.status()).toBe(201)
+        const primeiro = await primeiroVinculo.json() as { id: string }
 
-    const clientes = await api.get("/api/grupos")
-    expect(clientes.ok()).toBeTruthy()
-    const clientesComGrupos = await clientes.json() as {
-        id: string
-        grupos: { groupIdWhatsapp: string }[]
-    }[]
-    expect(clientesComGrupos.find((cliente) => cliente.id === "cliente-test")
-        ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
-    expect(clientesComGrupos.find((cliente) => cliente.id === "cliente-parceiro-test")
-        ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
+        const segundoVinculo = await api.post("/api/clientes/cliente-parceiro-test/grupos", {
+            data: { ...dadosGrupo, isentoComplementoTaxaMin: true },
+        })
+        expect(segundoVinculo.status()).toBe(201)
+        const segundo = await segundoVinculo.json() as { id: string; isentoComplementoTaxaMin: boolean }
+        expect(segundo.isentoComplementoTaxaMin).toBe(true)
+        expect(segundo.id).not.toBe(primeiro.id)
 
-    const desvincular = await api.delete(
-        `/api/clientes/cliente-test/grupos/${primeiro.id}`
-    )
-    expect(desvincular.ok()).toBeTruthy()
+        const clientes = await api.get("/api/grupos")
+        expect(clientes.ok()).toBeTruthy()
+        const clientesComGrupos = await clientes.json() as {
+            id: string
+            grupos: { groupIdWhatsapp: string }[]
+        }[]
+        for (const id of ["cliente-test", "cliente-parceiro-test"]) {
+            expect(clientesComGrupos.find((cliente) => cliente.id === id)
+                ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(true)
+        }
 
-    const primeiroCliente = await api.get("/api/clientes/cliente-test/grupos")
-    const segundoCliente = await api.get("/api/clientes/cliente-parceiro-test/grupos")
-    expect((await primeiroCliente.json() as unknown[])).toHaveLength(0)
-    expect((await segundoCliente.json() as { id: string }[]).map((grupo) => grupo.id))
-        .toContain(segundo.id)
+        await prisma.evolutionGrupoCache.update({
+            where: { groupIdWhatsapp },
+            data: { visivelParaVinculo: false },
+        })
+        const clientesAposDesabilitar = await api.get("/api/grupos")
+        expect(clientesAposDesabilitar.ok()).toBeTruthy()
+        const clientesSemGrupo = await clientesAposDesabilitar.json() as typeof clientesComGrupos
+        for (const id of ["cliente-test", "cliente-parceiro-test"]) {
+            expect(clientesSemGrupo.find((cliente) => cliente.id === id)
+                ?.grupos.some((grupo) => grupo.groupIdWhatsapp === groupIdWhatsapp)).toBe(false)
+        }
+
+        const desvincular = await api.delete(
+            `/api/clientes/cliente-test/grupos/${primeiro.id}`
+        )
+        expect(desvincular.ok()).toBeTruthy()
+
+        const primeiroCliente = await api.get("/api/clientes/cliente-test/grupos")
+        const segundoCliente = await api.get("/api/clientes/cliente-parceiro-test/grupos")
+        expect((await primeiroCliente.json() as unknown[])).toHaveLength(0)
+        expect((await segundoCliente.json() as { id: string }[]).map((grupo) => grupo.id))
+            .toContain(segundo.id)
+    } finally {
+        await prisma.grupoWhatsapp.deleteMany({ where: { groupIdWhatsapp } })
+        await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp } })
+    }
 })
 
 test("rejeita vínculo inválido e atualiza a isenção sem duplicar", async ({ page }) => {

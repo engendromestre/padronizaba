@@ -87,7 +87,7 @@ export function DashboardClient({ consultas }: Props) {
                     </div>
                     <div className="flex-1">
                         <p className="text-sm font-bold text-warning">
-                            {pendentes} consulta{pendentes > 1 ? "s" : ""} offline
+                            {pendentes} registro{pendentes > 1 ? "s" : ""} de abate offline
                         </p>
                         <p className="text-xs text-warning/80">Sincronização automática em progresso...</p>
                     </div>
@@ -105,7 +105,7 @@ export function DashboardClient({ consultas }: Props) {
                         href="/consulta/nova"
                         className="mt-6 inline-flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-2xl text-sm font-bold shadow-lg shadow-primary/20"
                     >
-                        Nova Consulta
+                        Novo registro de abate
                     </Link>
                 </div>
             ) : (

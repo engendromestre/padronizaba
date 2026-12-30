@@ -25,6 +25,15 @@ test.afterEach(async ({ page }) => {
     }
 })
 
+test("exibe a nomenclatura de abates na navegação e no formulário", async ({ page }) => {
+    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
+    await page.goto("/consulta/nova", { waitUntil: "networkidle" })
+
+    await expect(page.getByRole("link", { name: "Novo abate" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Novo registro de abate" })).toBeVisible()
+    await expect(page.getByText("Progresso do registro de abate")).toBeVisible()
+})
+
 test("abre a página do cliente e gerencia fazendas, grupos e consultas", async ({ page }) => {
     await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
 
@@ -85,8 +94,8 @@ test("abre a página do cliente e gerencia fazendas, grupos e consultas", async 
     const fazendaCriada = page.getByRole("listitem").filter({ hasText: nomeFazenda })
     await expect(fazendaCriada.getByText("Salvador / BA")).toBeVisible()
 
-    await secoesCliente.getByRole("link", { name: /^Consultas/ }).click()
-    await expect(page.getByText("Nenhuma consulta registrada para este cliente.")).toBeVisible()
+    await secoesCliente.getByRole("link", { name: /^Abates/ }).click()
+    await expect(page.getByText("Nenhum abate registrado para este cliente.")).toBeVisible()
 })
 
 test("mantém as seções do cliente acessíveis em viewport mobile", async ({ page }) => {
@@ -99,7 +108,7 @@ test("mantém as seções do cliente acessíveis em viewport mobile", async ({ p
     await expect(secoesCliente.getByRole("link", { name: "Resumo" })).toBeVisible()
     await expect(secoesCliente.getByRole("link", { name: /Fazendas/ })).toBeVisible()
     await expect(secoesCliente.getByRole("link", { name: /Grupos de WhatsApp/ })).toBeVisible()
-    await expect(secoesCliente.getByRole("link", { name: /Consultas/ })).toBeVisible()
+    await expect(secoesCliente.getByRole("link", { name: /Abates/ })).toBeVisible()
     await expect.poll(() => secoesCliente.evaluate((nav) => nav.scrollWidth - nav.clientWidth))
         .toBeLessThanOrEqual(1)
 })

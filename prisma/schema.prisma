@@ -94,7 +94,7 @@ model Cliente {
   deletedAt    DateTime?
 
   empresa   Empresa        @relation(fields: [empresaId], references: [id])
-  fazendas  Fazenda[]
+  fazendas  ClienteFazenda[]
   grupos    ClienteGrupo[]
   consultas Consulta[]     @relation("ConsultaDono")
   usuarios  User[]
@@ -109,18 +109,31 @@ model Cliente {
 model Fazenda {
   id        String    @id @default(cuid())
   nome      String
-  clienteId String
   cidadeId  String?
   ativo     Boolean   @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  cliente   Cliente    @relation(fields: [clienteId], references: [id])
-  cidade    Cidade?    @relation(fields: [cidadeId], references: [id])
+  clientes  ClienteFazenda[]
+  cidade    Cidade?          @relation(fields: [cidadeId], references: [id])
   consultas Consulta[]
 
   @@map("fazendas")
+}
+
+model ClienteFazenda {
+  id        String   @id @default(cuid())
+  clienteId String
+  fazendaId String
+  createdAt DateTime @default(now())
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  fazenda Fazenda @relation(fields: [fazendaId], references: [id], onDelete: Cascade)
+
+  @@unique([clienteId, fazendaId])
+  @@index([fazendaId])
+  @@map("cliente_fazendas")
 }
 
 model GrupoWhatsapp {

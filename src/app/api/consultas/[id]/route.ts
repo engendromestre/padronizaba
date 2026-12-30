@@ -49,7 +49,7 @@ export async function GET(
         })
 
         if (!consulta) {
-            return NextResponse.json({ error: "Consulta não encontrada" }, { status: 404 })
+            return NextResponse.json({ error: "Registro de abate não encontrado" }, { status: 404 })
         }
 
         return NextResponse.json({

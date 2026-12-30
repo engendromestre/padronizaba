@@ -132,12 +132,12 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
     const fazendaCriada = await fazendaCriadaResponse.json() as {
         id: string
         nome: string
-        clienteId: string
+        clientes: { clienteId: string }[]
     }
     const fazendaCriadaId = fazendaCriada.id
     fazendaId = fazendaCriadaId
     expect(fazendaCriada.nome).toBe(nomeFazenda)
-    expect(fazendaCriada.clienteId).toBe(clienteCriadoId)
+    expect(fazendaCriada.clientes.map(({ clienteId }) => clienteId)).toContain(clienteCriadoId)
     await page.getByRole("button", { name: "Concluir" }).click()
 
     const adminBContext = await browser.newContext()
@@ -217,7 +217,10 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         const buscaFazenda = consultorPage.getByRole("searchbox", { name: /buscar fazenda origem/i })
         await buscaFazenda.fill(nomeFazenda)
         await consultorPage.getByRole("button", { name: new RegExp(nomeFazenda, "i") }).click()
-        await expect(consultorPage.getByText(nomeGrupo)).toBeVisible()
+        await consultorPage.setViewportSize({ width: 375, height: 667 })
+        const nomeGrupoSelecionado = consultorPage.getByText(nomeGrupo, { exact: true })
+        await expect(nomeGrupoSelecionado).toBeVisible()
+        await expect(nomeGrupoSelecionado.locator("..").getByText(`Produtores: ${nomeCliente}`, { exact: true })).toBeVisible()
 
         for (const recurso of ["fazendas", "consultas"]) {
             const resposta = await consultorContext.request.get(
@@ -292,7 +295,7 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         })
         const historico = adminBPage.locator('section[aria-labelledby="consultas-titulo"] ul > li')
         await expect(historico).toHaveCount(10)
-        await adminBPage.getByRole("button", { name: "Carregar mais consultas" }).click()
+        await adminBPage.getByRole("button", { name: "Carregar mais abates" }).click()
         await expect(historico).toHaveCount(11)
         await adminBPage.close()
 

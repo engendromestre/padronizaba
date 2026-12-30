@@ -41,29 +41,71 @@ export async function PUT(
 
     const fazendaExistente = await prisma.fazenda.findUnique({
         where: { id },
-        include: { cliente: true },
+        include: { clientes: { include: { cliente: true } } },
     })
     if (!fazendaExistente || fazendaExistente.deletedAt) {
         return NextResponse.json({ error: "Fazenda não encontrada." }, { status: 404 })
     }
 
-    if (session!.user.role === "ADMIN" && fazendaExistente.cliente.empresaId !== session!.user.empresaId) {
-        return NextResponse.json({ error: "Acesso negado." }, { status: 403 })
+    if (
+        session!.user.role === "ADMIN" &&
+        (!fazendaExistente.clientes.some(({ cliente }) => cliente.empresaId === session!.user.empresaId)
+            || fazendaExistente.clientes.some(({ cliente }) => cliente.empresaId !== session!.user.empresaId))
+    ) {
+        return NextResponse.json(
+            { error: "Fazendas vinculadas a outra empresa só podem ser editadas por um Super Admin." },
+            { status: 403 },
+        )
     }
 
     const { nome, clienteId, cidadeId } = parsed.data
+    const cliente = await prisma.cliente.findFirst({
+        where: {
+            id: clienteId,
+            deletedAt: null,
+            ...(session!.user.role === "ADMIN" ? { empresaId: session!.user.empresaId ?? "" } : {}),
+        },
+        select: { id: true },
+    })
+    if (!cliente) {
+        return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 })
+    }
 
     try {
-        const antes = { nome: fazendaExistente.nome, clienteId: fazendaExistente.clienteId, cidadeId: fazendaExistente.cidadeId }
+        const antes = {
+            nome: fazendaExistente.nome,
+            clienteIds: fazendaExistente.clientes.map(({ clienteId }) => clienteId),
+            cidadeId: fazendaExistente.cidadeId,
+        }
 
-        const depois = await prisma.fazenda.update({
-            where: { id },
-            data: { nome: nome.trim(), clienteId, cidadeId: cidadeId || null },
-            include: {
-                cliente: { select: { nomeProdutor: true } },
-                cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
-                _count: { select: { consultas: true } },
-            },
+        const depois = await prisma.$transaction(async (tx) => {
+            await tx.fazenda.update({
+                where: { id },
+                data: { nome: nome.trim(), cidadeId: cidadeId || null },
+            })
+            await tx.clienteFazenda.upsert({
+                where: { clienteId_fazendaId: { clienteId, fazendaId: id } },
+                update: {},
+                create: { clienteId, fazendaId: id },
+            })
+            return tx.fazenda.findUniqueOrThrow({
+                where: { id },
+                include: {
+                    clientes: {
+                        where: {
+                            cliente: {
+                                deletedAt: null,
+                                ...(session!.user.role === "ADMIN"
+                                    ? { empresaId: session!.user.empresaId ?? "" }
+                                    : {}),
+                            },
+                        },
+                        include: { cliente: { select: { id: true, nomeProdutor: true } } },
+                    },
+                    cidade: { select: { nome: true, estado: { select: { id: true, uf: true } } } },
+                    _count: { select: { consultas: true } },
+                },
+            })
         })
 
         const ip = await getIp()
@@ -73,7 +115,11 @@ export async function PUT(
             registroId: id,
             acao: "UPDATE",
             dadosAntes: antes,
-            dadosDepois: { nome: depois.nome, clienteId: depois.clienteId, cidadeId: depois.cidadeId },
+            dadosDepois: {
+                nome: depois.nome,
+                clienteIds: depois.clientes.map(({ clienteId }) => clienteId),
+                cidadeId: depois.cidadeId,
+            },
             ipOrigem: ip,
         })
 
@@ -95,24 +141,30 @@ export async function DELETE(
     const fazenda = await prisma.fazenda.findUnique({
         where: { id },
         include: {
-            cliente: true,
+            clientes: { include: { cliente: true } },
             _count: { select: { consultas: true } },
         },
     })
 
-    const validacao = validarRemocaoFazenda(fazenda)
-    if (!validacao.pode) {
-        return NextResponse.json({ error: validacao.motivo }, { status: validacao.status })
-    }
-
-    // Narrowing explícito: depois de validacao.pode === true, sabemos que fazenda não é null
     if (!fazenda) {
         return NextResponse.json({ error: "Fazenda não encontrada." }, { status: 404 })
     }
 
     // 🔒 Restaurado: isolamento por empresa para ADMIN
-    if (session!.user.role === "ADMIN" && fazenda.cliente.empresaId !== session!.user.empresaId) {
-        return NextResponse.json({ error: "Acesso negado." }, { status: 403 })
+    if (
+        session!.user.role === "ADMIN" &&
+        (!fazenda.clientes.some(({ cliente }) => cliente.empresaId === session!.user.empresaId)
+            || fazenda.clientes.some(({ cliente }) => cliente.empresaId !== session!.user.empresaId))
+    ) {
+        return NextResponse.json(
+            { error: "Fazendas vinculadas a outra empresa só podem ser removidas por um Super Admin." },
+            { status: 403 },
+        )
+    }
+
+    const validacao = validarRemocaoFazenda(fazenda)
+    if (!validacao.pode) {
+        return NextResponse.json({ error: validacao.motivo }, { status: validacao.status })
     }
 
     const ip = await getIp()

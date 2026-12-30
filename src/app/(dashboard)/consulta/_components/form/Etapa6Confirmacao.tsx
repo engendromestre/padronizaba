@@ -4,12 +4,14 @@ import type { ReactNode } from "react"
 import { CheckCircle2 } from "lucide-react"
 
 import { formatarArroba, formatarKg, formatarPercentual } from "@/lib/formatters"
+import { FazendaIdentificacao, opcoesFazendas } from "@/lib/fazendas"
+import { GrupoConsulta, localizarGrupoConsulta } from "@/lib/grupos-consulta"
 import { calcularTotais, ConsultaFormValues } from "@/lib/schemas/consulta"
 
 interface Cliente {
   id: string
   nomeProdutor: string
-  fazendas: { id: string; nome: string }[]
+  fazendas: FazendaIdentificacao[]
   grupos: { id: string; nomeGrupo: string; groupIdWhatsapp: string }[]
 }
 
@@ -29,6 +31,7 @@ export type ConsultaEnviada = ConsultaFormValues & ReturnType<typeof calcularTot
 interface Props {
   dados: ConsultaEnviada
   clientes: Cliente[]
+  gruposParceria: GrupoConsulta[]
   frigorificos: Frigorifico[]
   categorias: CategoriaAnimal[]
   salvoOffline?: boolean
@@ -70,21 +73,21 @@ function cabecasComPct(qtd: number, pct: number | null | undefined) {
 export function Etapa6Confirmacao({
   dados,
   clientes,
+  gruposParceria,
   frigorificos,
   categorias,
   salvoOffline = false,
 }: Props) {
   const cliente = clientes.find((c) => c.id === dados.clienteId)
-  const fazenda = cliente?.fazendas.find((f) => f.id === dados.fazendaId)
+  const fazenda = opcoesFazendas(cliente?.fazendas ?? []).find((f) => f.value === dados.fazendaId)
   const frigorifico = frigorificos.find((f) => f.id === dados.frigorificoId)
   const categoria = categorias.find((c) => c.id === dados.categoriaAnimalId)
   const grupos = (dados.grupoWhatsappId || [])
     .map((id) => {
-      for (const c of clientes) {
-        const grupo = c.grupos.find((g) => g.id === id)
-        if (grupo) return `${grupo.nomeGrupo} (${c.nomeProdutor})`
-      }
-      return id
+      const grupo = localizarGrupoConsulta(id, gruposParceria, clientes.flatMap((cliente) => cliente.grupos))
+      if (!grupo) return id
+      const dono = clientes.find((c) => c.grupos.some((g) => g.groupIdWhatsapp === grupo.groupIdWhatsapp))
+      return dono ? `${grupo.nomeGrupo} (${dono.nomeProdutor})` : grupo.nomeGrupo
     })
     .join(", ")
 
@@ -96,7 +99,7 @@ export function Etapa6Confirmacao({
         <CheckCircle2 className="shrink-0 mt-0.5 text-green-600" size={22} />
         <div className="space-y-1">
           <p className="text-sm font-bold leading-snug">
-            Parabéns, sua consulta foi gravada com sucesso.
+            Parabéns, seu registro de abate foi gravado com sucesso.
           </p>
           {salvoOffline && (
             <p className="text-xs font-medium text-green-700/80">
@@ -108,7 +111,7 @@ export function Etapa6Confirmacao({
 
       <Secao titulo="Identificação">
         <Linha label="Cliente / Produtor" value={cliente?.nomeProdutor ?? dados.clienteId} />
-        <Linha label="Fazenda Origem" value={fazenda?.nome ?? dados.fazendaId} />
+        <Linha label="Fazenda Origem" value={fazenda ? `${fazenda.label} — ${fazenda.sublabel}` : dados.fazendaId} />
         <Linha label="Grupos de WhatsApp" value={grupos || "—"} />
         <Linha
           label="Frigorífico"
