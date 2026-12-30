@@ -88,16 +88,7 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias, grupos
   }
 
   // Descobre os dados completos de TODOS os grupos que estão selecionados no momento
-  const gruposPorId = new Map(gruposParceria.map((grupo) => [
-    grupo.id, { ...grupo, donos: [] as string[] },
-  ]))
-  const gruposPorWhatsapp = new Map([...gruposPorId.values()].map((grupo) => [grupo.groupIdWhatsapp, grupo]))
-  for (const cliente of clientes) {
-    for (const grupo of cliente.grupos) {
-      gruposPorWhatsapp.get(grupo.groupIdWhatsapp)?.donos.push(cliente.nomeProdutor)
-    }
-  }
-  const todosOsGruposDoSistema = [...gruposPorId.values()]
+  const todosOsGruposDoSistema = gruposParceria
   const gruposVinculados = clientes.flatMap((cliente) => cliente.grupos)
   const localizarGrupo = (id: string) => localizarGrupoConsulta(id, todosOsGruposDoSistema, gruposVinculados)
   const cardsParaExibir = gruposSelecionados.flatMap((id) => {
@@ -143,7 +134,7 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias, grupos
             wrapOptions
           />
           {fazendaSelecionada && (
-            <p className="text-xs text-muted break-words">{fazendaSelecionada.sublabel}</p>
+            <p className="text-xs text-muted wrap-break-word">{fazendaSelecionada.sublabel}</p>
           )}
           <button ref={botaoNovaFazenda} type="button" onClick={() => setCadastrandoFazenda(true)} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold text-primary">
             <Plus size={16} /> Nova fazenda
@@ -183,7 +174,6 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias, grupos
               >
                 <div className="flex flex-col">
                   <span className="text-sm font-bold text-slate-900">{grupo.nomeGrupo}</span>
-                  {grupo.donos.length > 0 && <span className="text-xs text-muted">Produtores: {grupo.donos.join(", ")}</span>}
                 </div>
 
                 {/* Botão de excluir o card da visualização (Fat finger friendly) */}
@@ -215,9 +205,7 @@ export function Etapa1Identificacao({ clientes, frigorificos, categorias, grupos
             emptyMessage="Nenhum outro grupo habilitado disponível."
             options={gruposDisponiveisParaAdicionar.map(g => ({
               value: g.id,
-              label: g.donos.length > 0
-                ? `${g.nomeGrupo} (Produtor${g.donos.length > 1 ? "es" : ""}: ${g.donos.join(", ")})`
-                : g.nomeGrupo,
+              label: g.nomeGrupo,
             }))}
             className="border-dashed border-primary/40 bg-primary/5 text-primary"
           />

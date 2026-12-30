@@ -1,6 +1,6 @@
 "use client"
 
-import { Input, SelectField, SubmitButton } from "@/components/ui/form"
+import { ComboboxField, Input, SelectField, SubmitButton } from "@/components/ui/form"
 import { ClienteForm, ClienteFormInput, clienteSchema, normalizarDocumentoCliente } from "@/lib/validacoes/cliente"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Building2, Plus, RefreshCw, Trash2, X } from "lucide-react"
@@ -10,6 +10,7 @@ import { ClienteItem } from "../columns"
 import { MaskedField } from "@/components/ui/form/MaskedInput"
 import { FazendaItem } from "@/app/(dashboard)/config/fazendas/_components/columns"
 import { ClienteOption, FazendaModal } from "@/app/(dashboard)/config/fazendas/_components/modals/FazendaModal"
+import { FazendasDisponiveisModal } from "../FazendasDisponiveisModal"
 
 interface Empresa {
     id: string
@@ -62,7 +63,6 @@ export function GruposWhatsappSection({
     const [carregandoInicial, setCarregandoInicial] = useState(true)
     const [vinculando, setVinculando] = useState(false)
     const [sincronizando, setSincronizando] = useState(false)
-    const [selecionado, setSelecionado] = useState("")
     const [erro, setErro] = useState<string | null>(null)
 
     const requisicaoIdRef = useRef(0)
@@ -111,15 +111,12 @@ export function GruposWhatsappSection({
 
             if (!res.ok) {
                 setErro(json.error ?? "Erro ao vincular grupo.")
-                setSelecionado("")
                 return
             }
 
-            setSelecionado("")
             await carregar(false)
         } catch {
             setErro("Erro de conexão ao vincular grupo.")
-            setSelecionado("")
         } finally {
             setVinculando(false)
         }
@@ -209,24 +206,23 @@ export function GruposWhatsappSection({
                     )}
 
                     {opcoesParaAdicionar.length > 0 ? (
-                        <select
-                            disabled={vinculando}
-                            value={selecionado}
-                            onChange={(e) => {
-                                const id = e.target.value
-                                setSelecionado(id)
-                                const grupo = opcoesParaAdicionar.find((g) => g.groupIdWhatsapp === id)
-                                if (grupo) vincular(grupo.groupIdWhatsapp, grupo.nomeGrupo)
+                        <ComboboxField
+                            label=""
+                            value=""
+                            onChange={(groupIdWhatsapp) => {
+                                const grupo = opcoesParaAdicionar.find(
+                                    (opcao) => opcao.groupIdWhatsapp === groupIdWhatsapp,
+                                )
+                                if (grupo) void vincular(grupo.groupIdWhatsapp, grupo.nomeGrupo)
                             }}
-                            className="w-full border border-dashed border-primary/40 bg-primary/5 text-primary text-sm rounded-xl p-2.5"
-                        >
-                            <option value="" disabled>+ Vincular grupo do WhatsApp</option>
-                            {opcoesParaAdicionar.map((g) => (
-                                <option key={g.groupIdWhatsapp} value={g.groupIdWhatsapp}>
-                                    {g.nomeGrupo}
-                                </option>
-                            ))}
-                        </select>
+                            options={opcoesParaAdicionar.map((grupo) => ({
+                                value: grupo.groupIdWhatsapp,
+                                label: grupo.nomeGrupo,
+                            }))}
+                            placeholder="+ Vincular grupo do WhatsApp"
+                            emptyMessage="Nenhum grupo disponível."
+                            disabled={vinculando}
+                        />
                     ) : (
                         gruposDisponiveis.length === 0 && (
                             <p className="text-xs text-muted">
@@ -261,6 +257,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
     const [fazendas, setFazendas] = useState<FazendaItem[]>([])
     const [estados, setEstados] = useState<EstadoOption[]>([])
     const [fazendaModalAberta, setFazendaModalAberta] = useState(false)
+    const [fazendasDisponiveisModalAberta, setFazendasDisponiveisModalAberta] = useState(false)
     const [buscaSugestoes, setBuscaSugestoes] = useState<BuscaSugestoes | null>(null)
 
     const {
@@ -409,7 +406,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
 
     return (
         <>
-            <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+            <div className="fixed inset-0 z-60 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
                 <div
                     role="dialog"
                     aria-modal="true"
@@ -448,25 +445,34 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                     )}
 
                     {emEtapaVinculos ? (
-                        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] sm:pb-5">
+                        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5">
                             <div className="rounded-xl border border-border p-4">
                                 <p className="text-xs text-muted">Cliente cadastrado</p>
                                 <p className="text-sm font-bold text-foreground">{clienteCriado.nomeProdutor}</p>
                             </div>
 
                             <section>
-                                <div className="mb-3 flex items-center justify-between gap-3">
+                                <div className="mb-3 space-y-3">
                                     <div>
                                         <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Fazendas</h3>
                                         <p className="text-xs text-muted">Propriedades vinculadas ao cliente.</p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setFazendaModalAberta(true)}
-                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700"
-                                    >
-                                        <Plus size={14} /> Fazenda
-                                    </button>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setFazendasDisponiveisModalAberta(true)}
+                                            className="flex-1 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted/5"
+                                        >
+                                            Vincular existente
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFazendaModalAberta(true)}
+                                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+                                        >
+                                            <Plus size={14} /> Fazenda
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {fazendas.length === 0 ? (
@@ -561,7 +567,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                                                                 >
                                                                     <div className="flex items-start justify-between gap-2">
                                                                         <div className="min-w-0">
-                                                                            <p className="break-words text-xs font-semibold text-foreground">
+                                                                            <p className="wrap-break-word text-xs font-semibold text-foreground">
                                                                                 {sugestao.nomeProdutor}
                                                                             </p>
                                                                             <p className="mt-0.5 text-[11px] text-muted">
@@ -623,7 +629,7 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                                 )}
                             </div>
 
-                            <div className="flex shrink-0 gap-3 border-t border-border bg-white p-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] sm:pb-5">
+                            <div className="flex shrink-0 gap-3 border-t border-border bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5">
                                 <button
                                     type="button"
                                     onClick={onClose}
@@ -652,6 +658,17 @@ export function ClienteModal({ cliente, empresas, onClose, onSuccess }: ClienteM
                     onClose={() => setFazendaModalAberta(false)}
                     onSalvo={() => {
                         setFazendaModalAberta(false)
+                        void carregarVinculos(clienteCriado.id)
+                    }}
+                />
+            )}
+
+            {emEtapaVinculos && fazendasDisponiveisModalAberta && (
+                <FazendasDisponiveisModal
+                    clienteId={clienteCriado.id}
+                    onClose={() => setFazendasDisponiveisModalAberta(false)}
+                    onVinculada={() => {
+                        setFazendasDisponiveisModalAberta(false)
                         void carregarVinculos(clienteCriado.id)
                     }}
                 />
