@@ -76,7 +76,8 @@ test("mostra clientes já vinculados primeiro no modal", async ({ page }) => {
         await page.goto("/config/grupos-whatsapp", { waitUntil: "networkidle" })
         await page.getByPlaceholder("Buscar grupo...").fill("Grupo ordenação E2E")
         await expect(page.getByText("Grupo ordenação E2E", { exact: true })).toBeVisible({ timeout: 15_000 })
-        await page.getByRole("button", { name: "Vincular clientes" }).click()
+        await page.locator("label").filter({ hasText: "Grupo ordenação E2E" })
+            .locator("..").getByRole("button", { name: "Vincular clientes" }).click()
 
         const dialog = page.getByRole("dialog")
         const clientesNoModal = dialog.locator("label")
@@ -130,7 +131,8 @@ test("vincula vários clientes a um grupo em lote sem duplicar relações", asyn
         await page.goto("/config/grupos-whatsapp", { waitUntil: "domcontentloaded" })
         await page.getByPlaceholder("Buscar grupo...").fill("Grupo em lote E2E")
         await expect(page.getByText("Grupo em lote E2E", { exact: true })).toBeVisible()
-        await page.getByRole("button", { name: "Vincular clientes" }).click()
+        await page.locator("label").filter({ hasText: "Grupo em lote E2E" })
+            .locator("..").getByRole("button", { name: "Vincular clientes" }).click()
 
         const dialog = page.getByRole("dialog")
         await expect(dialog.getByRole("button", { name: "Selecionar clientes desta página" })).toBeVisible()

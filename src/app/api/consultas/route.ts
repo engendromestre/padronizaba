@@ -4,6 +4,7 @@ import { filtroClientes } from "@/lib/permissoes";
 import { PREFIXO_GRUPO_CACHE } from "@/lib/grupos-consulta";
 import { calcularTotais, consultaSchema } from "@/lib/schemas/consulta";
 import { NextResponse } from "next/server";
+import { dispararNotificacaoConsulta } from "@/lib/notificacao";
 
 async function respostaConsultaExistente(empresaId: string, offlineId: string, usuarioId: string) {
   const existente = await prisma.consulta.findUnique({
@@ -146,6 +147,7 @@ export async function POST(req: Request) {
     }
 
     let consulta;
+    let gruposParaDisparo: { id: string; nomeGrupo: string; groupIdWhatsapp: string }[] = [];
     try {
       consulta = await prisma.$transaction(async (tx) => {
         const gruposOrdenados = [...habilitados].sort((a, b) =>
@@ -167,11 +169,12 @@ export async function POST(req: Request) {
         });
         const gruposParaNotificar = await tx.grupoWhatsapp.findMany({
           where: { groupIdWhatsapp: { in: idsWhatsapp }, ativo: true, deletedAt: null },
-          select: { id: true },
+          select: { id: true, nomeGrupo: true, groupIdWhatsapp: true },
         });
         if (gruposParaNotificar.length !== gruposOrdenados.length) {
           throw new Error("Não foi possível preparar todos os grupos selecionados.");
         }
+        gruposParaDisparo = gruposParaNotificar;
         return tx.consulta.create({
           data: {
             offlineId: data.offlineId ?? null,
@@ -239,13 +242,7 @@ export async function POST(req: Request) {
       throw error;
     }
 
-    if (process.env.N8N_WEBHOOK_URL) {
-      fetch(process.env.N8N_WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consultaId: consulta.id }),
-      }).catch((e) => console.error("Erro silencioso n8n:", e));
-    }
+    void dispararNotificacaoConsulta(consulta.id, gruposParaDisparo)
 
     return NextResponse.json({ id: consulta.id }, { status: 201 });
   } catch (error) {

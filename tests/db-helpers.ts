@@ -29,6 +29,7 @@ export async function limparBanco() {
         await prisma.consultaFinanceiro.deleteMany()
         await prisma.consulta.deleteMany()
         await prisma.grupoWhatsapp.deleteMany()
+        await prisma.evolutionGrupoCache.deleteMany()
         await prisma.fazenda.deleteMany()
         await prisma.frigorifico.deleteMany()
         await prisma.cliente.deleteMany()

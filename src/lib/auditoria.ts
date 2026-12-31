@@ -3,6 +3,7 @@ import { prisma } from "./prisma"
 
 interface LogAuditoriaParams {
     usuarioId: string
+    consultaId?: string
     tabelaAfetada: string
     registroId: string
     acao: "CREATE" | "UPDATE" | "DELETE"
@@ -16,6 +17,7 @@ export async function registrarAuditoria(params: LogAuditoriaParams) {
         await prisma.auditoriaLog.create({
             data: {
                 usuarioId: params.usuarioId,
+                consultaId: params.consultaId ?? null,
                 tabelaAfetada: params.tabelaAfetada,
                 registroId: params.registroId,
                 acao: params.acao,

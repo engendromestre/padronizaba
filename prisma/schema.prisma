@@ -155,6 +155,7 @@ model GrupoWhatsapp {
 
   clientes  ClienteGrupo[]
   consultas Consulta[]     @relation("ConsultaGrupos")
+  whatsappLogs WhatsAppLog[]
 
   @@map("grupos_whatsapp")
 }
@@ -372,14 +373,26 @@ model ConsultaFinanceiro {
 model WhatsAppLog {
   id         String   @id @default(cuid())
   consultaId String
-  status     String
+  grupoId    String?
+  status     WhatsAppLogStatus @default(PENDING)
   messageId  String?
   erro       String?
-  sentAt     DateTime @default(now())
+  sentAt     DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   consulta Consulta @relation(fields: [consultaId], references: [id])
+  grupo    GrupoWhatsapp? @relation(fields: [grupoId], references: [id])
 
+  @@unique([consultaId, grupoId])
+  @@index([status, updatedAt])
   @@map("whatsapp_logs")
+}
+
+enum WhatsAppLogStatus {
+  PENDING
+  SENT
+  FAILED
 }
 
 model AuditoriaLog {

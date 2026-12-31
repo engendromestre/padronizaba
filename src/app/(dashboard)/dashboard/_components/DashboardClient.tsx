@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { WifiOff, Plus, ChevronRight, ChevronDown, Loader2 } from "lucide-react"
+import { WifiOff, Plus, ChevronRight, ChevronDown, Loader2, RefreshCw } from "lucide-react"
 
 interface Consulta {
     id: string
@@ -18,15 +18,20 @@ interface Consulta {
     fazenda: { nome: string }
     frigorifico: { nome: string }
     categoriaAnimal: { nome: string }
-    whatsappLogs: { status: string; sentAt: Date }[]
+    whatsappLogs: { status: "PENDING" | "SENT" | "FAILED"; sentAt: Date | null; updatedAt: Date; grupoId: string | null }[]
 }
 
 interface Props {
     consultas: Consulta[]
+    podeReenviarLote: boolean
 }
 
-export function DashboardClient({ consultas }: Props) {
+export function DashboardClient({ consultas, podeReenviarLote }: Props) {
     const [pendentes, setPendentes] = useState(0)
+    const [agoraMs] = useState(() => Date.now())
+    const [loteLoading, setLoteLoading] = useState(false)
+    const [mensagem, setMensagem] = useState("")
+    const [cardLoadingId, setCardLoadingId] = useState<string | null>(null)
 
     // Estados para gerenciar a paginação interna
     const ITENS_POR_PAGINA = 4
@@ -61,19 +66,86 @@ export function DashboardClient({ consultas }: Props) {
         }, 500)
     }
 
-    function getStatusConfig(logs: { status: string }[]) {
-        if (logs.length === 0) return {
-            bg: "bg-muted/10", text: "text-muted", label: "Não enviado"
+    function statusEfetivo(log: { status: "PENDING" | "SENT" | "FAILED"; updatedAt: Date }) {
+        if (log.status === "PENDING" && agoraMs - new Date(log.updatedAt).getTime() > 5 * 60 * 1000) {
+            return "FAILED" as const
         }
-        const status = logs[0].status
-        if (status === "SENT") return {
+        return log.status
+    }
+
+    function getStatusConfig(logs: { status: "PENDING" | "SENT" | "FAILED"; updatedAt: Date }[]) {
+        if (logs.length === 0) return {
+            bg: "bg-muted/10", text: "text-muted", label: "Sem informação"
+        }
+        const estados = logs.map(statusEfetivo)
+        if (estados.every((status) => status === "SENT")) return {
             bg: "bg-success/10", text: "text-success", label: "Enviado ✅"
         }
-        if (status === "FAILED") return {
+        if (estados.includes("PENDING")) return {
+            bg: "bg-primary/10", text: "text-primary-700", label: "Enviando ⏳"
+        }
+        if (estados.includes("FAILED")) return {
             bg: "bg-primary/10", text: "text-primary-700", label: "Falhou ❌"
         }
         return {
-            bg: "bg-warning/10", text: "text-warning", label: "Pendente ⏳"
+            bg: "bg-warning/10", text: "text-warning", label: "Sem informação"
+        }
+    }
+
+    const consultasFalhasLote = consultas.filter((consulta) =>
+        consulta.whatsappLogs.length > 0 &&
+        !consulta.whatsappLogs.some((log) => log.status === "SENT") &&
+        !consulta.whatsappLogs.some((log) => statusEfetivo(log) === "PENDING") &&
+        consulta.whatsappLogs.some((log) => statusEfetivo(log) === "FAILED"),
+    )
+
+    async function reenviarLote() {
+        if (consultasFalhasLote.length === 0) return
+        const nomes = consultasFalhasLote
+            .map((consulta) => `${consulta.cliente.nomeProdutor} — ${consulta.fazenda.nome}`)
+            .join("\n")
+        if (!window.confirm(`Reenviar falhas dos seguintes registros?\n\n${nomes}`)) return
+
+        setLoteLoading(true)
+        setMensagem("")
+        try {
+            const response = await fetch("/api/consultas/reenviar-falhas", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    confirmar: true,
+                    consultaIds: consultasFalhasLote.map((consulta) => consulta.id),
+                }),
+            })
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error || "Falha ao reenviar os registros.")
+            setMensagem(`Resumo: ${data.reenviados} reenviado(s), ${data.ignorados} ignorado(s).`)
+        } catch (error) {
+            setMensagem(error instanceof Error ? error.message : "Falha ao reenviar os registros.")
+        } finally {
+            setLoteLoading(false)
+        }
+    }
+
+    async function reenviarConsulta(consulta: Consulta) {
+        const temSENT = consulta.whatsappLogs.some((log) => statusEfetivo(log) === "SENT")
+        if (temSENT && !window.confirm("Este registro já possui envio confirmado. Deseja reenviar somente as falhas?")) return
+
+        setCardLoadingId(consulta.id)
+        setMensagem("")
+        try {
+            const response = await fetch(`/api/consultas/${consulta.id}/reenviar`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ confirmarEnvioSENT: temSENT }),
+            })
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error || "Não foi possível solicitar o reenvio.")
+            setMensagem(`Reenvio solicitado para ${data.reenviados} grupo(s).`)
+        } catch (error) {
+            setMensagem(error instanceof Error ? error.message : "Falha ao solicitar reenvio.")
+        } finally {
+            setCardLoadingId(null)
         }
     }
 
@@ -110,6 +182,18 @@ export function DashboardClient({ consultas }: Props) {
                 </div>
             ) : (
                 <div className="space-y-4">
+                    {podeReenviarLote && consultasFalhasLote.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={reenviarLote}
+                            disabled={loteLoading}
+                            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-bold disabled:opacity-60"
+                        >
+                            {loteLoading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                            Reenviar falhas ({consultasFalhasLote.length})
+                        </button>
+                    )}
+                    {mensagem && <p className="text-xs text-center text-muted">{mensagem}</p>}
                     <div className="flex items-center justify-between px-1">
                         <h2 className="text-[10px] text-data-label font-bold uppercase tracking-widest">
                             Abates Recentes
@@ -122,13 +206,15 @@ export function DashboardClient({ consultas }: Props) {
 
                         // 💥 CORREGIDO: Pega o valor real direto da nova propriedade unificada
                         const totalAnimais = Number(c.qtdAnimais || 0)
+                        const temFalha = c.whatsappLogs.some((log) => statusEfetivo(log) === "FAILED")
+                        const temPendente = c.whatsappLogs.some((log) => statusEfetivo(log) === "PENDING")
 
                         return (
-                            <Link
-                                key={c.id}
-                                href={`/consulta/${c.id}`}
-                                className="block bg-card rounded-2xl border border-border p-4 shadow-sm hover:border-primary/30 transition-all group animate-in fade-in-50 duration-300"
-                            >
+                            <div key={c.id} className="bg-card rounded-2xl border border-border p-4 shadow-sm animate-in fade-in-50 duration-300">
+                                <Link
+                                    href={`/consulta/${c.id}`}
+                                    className="block hover:text-primary transition-colors group"
+                                >
                                 <div className="flex items-start justify-between mb-4">
                                     <div className="flex-1 min-w-0">
                                         <p className="font-bold text-foreground truncate group-hover:text-primary transition-colors">
@@ -167,7 +253,19 @@ export function DashboardClient({ consultas }: Props) {
                                     </p>
                                     <ChevronRight size={14} className="text-muted group-hover:translate-x-1 transition-transform" />
                                 </div>
-                            </Link>
+                                </Link>
+                                {temFalha && !temPendente && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void reenviarConsulta(c)}
+                                        disabled={cardLoadingId === c.id}
+                                        className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-red-200 text-red-700 text-xs font-bold disabled:opacity-60"
+                                    >
+                                        {cardLoadingId === c.id ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                                        Reenviar
+                                    </button>
+                                )}
+                            </div>
                         )
                     })}
 

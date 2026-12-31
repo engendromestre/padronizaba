@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
     criarGrupos: vi.fn(),
     ativarGrupos: vi.fn(),
     gruposResolvidos: vi.fn(),
+    whatsappUpsert: vi.fn(),
+    whatsappUpdate: vi.fn(),
 }))
 vi.mock("@/lib/auth", () => ({ auth: mocks.auth }))
 vi.mock("@/lib/prisma", () => ({
@@ -20,6 +22,10 @@ vi.mock("@/lib/prisma", () => ({
         cliente: { findMany: mocks.clientes },
         grupoWhatsapp: { findMany: mocks.grupos },
         evolutionGrupoCache: { findMany: mocks.habilitados },
+        whatsAppLog: {
+            upsert: mocks.whatsappUpsert,
+            update: mocks.whatsappUpdate,
+        },
         $transaction: (executar: (tx: {
             grupoWhatsapp: {
                 createMany: typeof mocks.criarGrupos,
@@ -75,6 +81,8 @@ beforeEach(() => {
     mocks.habilitados.mockResolvedValue([{ id: "cache-1", groupIdWhatsapp: "whatsapp-1", nomeGrupo: "Grupo 1" }])
     mocks.gruposResolvidos.mockResolvedValue([{ id: "grupo-1" }])
     mocks.criar.mockResolvedValue({ id: "consulta-1" })
+    mocks.whatsappUpsert.mockResolvedValue({ id: "log-1" })
+    mocks.whatsappUpdate.mockResolvedValue({ id: "log-1" })
 })
 afterEach(() => vi.unstubAllEnvs())
 

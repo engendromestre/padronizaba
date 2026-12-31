@@ -4,6 +4,7 @@ import { filtroConsultas } from "@/lib/permissoes"
 import { prisma } from "@/lib/prisma"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
+import { StatusNotificacao } from "../_components/StatusNotificacao"
 
 interface Props {
     params: Promise<{ id: string }>
@@ -28,6 +29,7 @@ export default async function ConsultaDetalhe({ params }: Props) {
             categoriaAnimal: true,
             consultor: true,
             whatsappLogs: { orderBy: { sentAt: "desc" } },
+            gruposNotificados: { select: { id: true, nomeGrupo: true } },
         },
     })
 
@@ -73,8 +75,6 @@ G - ${consulta.bezerrosG}
 💰 Contaminações: ${consulta.contaminacaoGiKg ?? "-"}kg
 🩸 Hematomas: ${consulta.hematomasKg ?? "-"}kg`
 
-    const ultimoLog = consulta.whatsappLogs[0]
-
     return (
         <main className="min-h-screen bg-gray-50 pb-8">
             <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-4 z-10">
@@ -87,14 +87,16 @@ G - ${consulta.bezerrosG}
             <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
 
                 {/* Status WhatsApp */}
-                <div className={`px-4 py-3 rounded-xl text-sm font-medium ${!ultimoLog ? "bg-gray-100 text-gray-600" :
-                    ultimoLog.status === "SENT" ? "bg-green-50 text-primary-700" :
-                        "bg-red-50 text-red-700"
-                    }`}>
-                    {!ultimoLog ? "⏳ Mensagem ainda não enviada" :
-                        ultimoLog.status === "SENT" ? "✅ Mensagem enviada com sucesso" :
-                            "❌ Falha no envio da mensagem"}
-                </div>
+                <StatusNotificacao
+                    consultaId={consulta.id}
+                    logs={consulta.whatsappLogs.map((log) => ({
+                        grupoId: log.grupoId,
+                        status: log.status,
+                        updatedAt: log.updatedAt,
+                        erro: log.erro,
+                        grupo: consulta.gruposNotificados.find((grupo) => grupo.id === log.grupoId),
+                    }))}
+                />
 
                 {/* Identificação */}
                 <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-2">

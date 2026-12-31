@@ -24,7 +24,6 @@ export default async function DashboardPage() {
       categoriaAnimal: true,
       whatsappLogs: {
         orderBy: { sentAt: "desc" },
-        take: 1,
       },
     },
     orderBy: { createdAt: "desc" },
@@ -44,7 +43,10 @@ export default async function DashboardPage() {
 
       <div className="max-w-lg mx-auto px-4 pt-4">
         <FazendasPendentes usuarioId={session.user.id} />
-        <DashboardClient consultas={consultas} />
+        <DashboardClient
+          consultas={consultas}
+          podeReenviarLote={["ADMIN", "SUPER_ADMIN"].includes(session.user.role)}
+        />
       </div>
 
       <div className="h-24" />

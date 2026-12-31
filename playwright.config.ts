@@ -46,6 +46,7 @@ export default defineConfig({
             NEXTAUTH_URL: E2E_BASE_URL,
             AUTH_TRUST_HOST: 'true',
             E2E_TEST: 'true',
+            N8N_WEBHOOK_URL: '',
         },
     },
 });

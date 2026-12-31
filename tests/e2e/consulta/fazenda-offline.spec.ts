@@ -14,6 +14,26 @@ const grupoSemVinculoOffline = "parceria-sem-vinculo-offline-e2e"
 const fazendasCriadas: string[] = []
 const consultasCriadas: string[] = []
 
+async function limparConsultasCriadas() {
+    const consulta = { offlineId: { in: consultasCriadas } }
+    await expect(async () => {
+        const registros = await prisma.consulta.findMany({
+            where: consulta,
+            select: {
+                gruposNotificados: { select: { id: true } },
+                whatsappLogs: { select: { grupoId: true, status: true } },
+            },
+        })
+        for (const registro of registros) {
+            expect(registro.whatsappLogs).toHaveLength(registro.gruposNotificados.length)
+            expect(registro.whatsappLogs.every((log) => log.status === "FAILED")).toBe(true)
+        }
+    }).toPass({ timeout: 10_000 })
+    await prisma.auditoriaLog.deleteMany({ where: { consulta } })
+    await prisma.whatsAppLog.deleteMany({ where: { consulta } })
+    await prisma.consulta.deleteMany({ where: consulta })
+}
+
 test.beforeAll(async () => {
     assertTestDatabase()
     await prisma.grupoWhatsapp.create({
@@ -32,7 +52,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
     assertTestDatabase()
-    await prisma.consulta.deleteMany({ where: { offlineId: { in: consultasCriadas } } })
+    await limparConsultasCriadas()
     await prisma.fazenda.deleteMany({ where: { id: { in: fazendasCriadas } } })
     await prisma.grupoWhatsapp.deleteMany({ where: { id: grupoId } })
     await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp: "grupo-offline-e2e" } })
@@ -182,10 +202,10 @@ test("cadastra offline em mobile, protege a troca de usuário e sincroniza na or
     await page.context().addCookies(cookiesConsultor)
     await forcarSincronizacao(page)
     try {
-        await expect.poll(async () => {
+        await expect(async () => {
             const local = await obterRegistroLocal(page, "padroniza-offline", "consultas-pendentes", consultaId) as { erroSincronizacao?: string } | undefined
-            return local?.erroSincronizacao
-        }).toContain("grupos do abate não estão habilitados")
+            expect(local?.erroSincronizacao).toContain("grupos do abate não estão habilitados")
+        }).toPass({ timeout: 30_000, intervals: [1_000] })
         expect(await prisma.consulta.findFirst({ where: { offlineId: consultaId } })).toBeNull()
     } finally {
         await prisma.evolutionGrupoCache.update({
@@ -331,7 +351,7 @@ test("oferece apenas grupos habilitados e salva exatamente os selecionados", asy
         })
         expect(foraDaEmpresa.status()).toBe(201)
     } finally {
-        await prisma.consulta.deleteMany({ where: { offlineId: { in: consultasCriadas } } })
+        await limparConsultasCriadas()
         await prisma.grupoWhatsapp.deleteMany({ where: { groupIdWhatsapp: { in: [...parceiros.map((grupo) => grupo.whatsapp), extra.whatsapp, externo.whatsapp, semVinculo.whatsapp] } } })
         await prisma.evolutionGrupoCache.deleteMany({ where: { groupIdWhatsapp: { in: [...parceiros.map((grupo) => grupo.whatsapp), extra.whatsapp, externo.whatsapp, semVinculo.whatsapp] } } })
         await prisma.cliente.deleteMany({ where: { id: externo.clienteId } })
