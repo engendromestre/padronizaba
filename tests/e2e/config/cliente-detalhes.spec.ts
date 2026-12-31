@@ -119,7 +119,7 @@ test("mantém as ações do modal de cliente acima do rodapé em viewport mobile
     await page.route("**/api/evolution/grupos", (route) =>
         route.fulfill({ json: [] })
     )
-    await page.goto("/config/clientes/cliente-test", { waitUntil: "networkidle" })
+    await page.goto("/config/clientes/cliente-test", { waitUntil: "domcontentloaded" })
     const editarCliente = page.getByRole("button", { name: "Editar cliente" })
     await expect(editarCliente).toBeVisible()
     await editarCliente.click()
@@ -149,7 +149,7 @@ test.describe(() => {
 
     test("abre os detalhes do cliente ao tocar na ação em dispositivo mobile", async ({ page }) => {
         await login(page, ADMIN_EMAIL, ADMIN_PASSWORD)
-        await page.goto("/config/clientes", { waitUntil: "networkidle" })
+        await page.goto("/config/clientes", { waitUntil: "domcontentloaded" })
 
         const cliente = page.getByText("Cliente Teste", { exact: true }).filter({ visible: true })
         await expect(cliente).toBeVisible()
