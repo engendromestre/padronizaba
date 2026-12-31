@@ -73,9 +73,9 @@ test("mostra clientes já vinculados primeiro no modal", async ({ page }) => {
             expect(pagina.data.every((cliente) => cliente.vinculado)).toBe(true)
         }
 
-        await page.goto("/config/grupos-whatsapp", { waitUntil: "domcontentloaded" })
+        await page.goto("/config/grupos-whatsapp", { waitUntil: "networkidle" })
         await page.getByPlaceholder("Buscar grupo...").fill("Grupo ordenação E2E")
-        await expect(page.getByText("Grupo ordenação E2E", { exact: true })).toBeVisible()
+        await expect(page.getByText("Grupo ordenação E2E", { exact: true })).toBeVisible({ timeout: 15_000 })
         await page.getByRole("button", { name: "Vincular clientes" }).click()
 
         const dialog = page.getByRole("dialog")

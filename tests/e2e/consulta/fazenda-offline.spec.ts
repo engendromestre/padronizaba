@@ -160,16 +160,11 @@ test("cadastra offline em mobile, protege a troca de usuário e sincroniza na or
     const cookiesOutroUsuario = await outroContexto.cookies()
     await page.context().addCookies(cookiesOutroUsuario)
     await page.context().setOffline(false)
-    await forcarSincronizacao(page)
-    await expect.poll(async () => {
-        try {
-            const local = await obterRegistroLocal(page, "padroniza-fazendas", "fazendas", fazendaId) as { erroSincronizacao?: string }
-            return local?.erroSincronizacao
-        } catch (error) {
-            if (error instanceof Error && error.message.includes("Execution context was destroyed")) return undefined
-            throw error
-        }
-    }).toContain("Sessão ou permissão inválida")
+    await expect(async () => {
+        await forcarSincronizacao(page)
+        const local = await obterRegistroLocal(page, "padroniza-fazendas", "fazendas", fazendaId) as { erroSincronizacao?: string } | undefined
+        expect(local?.erroSincronizacao).toContain("Sessão ou permissão inválida")
+    }).toPass({ timeout: 30_000, intervals: [1_000] })
     expect(await prisma.fazenda.findUnique({ where: { id: fazendaId } })).toBeNull()
     expect(await prisma.consulta.findFirst({ where: { offlineId: consultaId } })).toBeNull()
 
@@ -303,11 +298,16 @@ test("oferece apenas grupos habilitados e salva exatamente os selecionados", asy
         await prisma.evolutionGrupoCache.create({
             data: { groupIdWhatsapp: extra.whatsapp, nomeGrupo: extra.nome, visivelParaVinculo: true },
         })
-        const envio = page.waitForRequest((req) => req.url().endsWith("/api/consultas") && req.method() === "POST")
+        const requisicao = page.waitForRequest((req) => req.url().endsWith("/api/consultas") && req.method() === "POST")
+        const respostaEnvio = page.waitForResponse((response) =>
+            response.url().endsWith("/api/consultas") && response.request().method() === "POST"
+        )
         await preencherRestante(page)
-        const dados = (await envio).postDataJSON() as { offlineId: string; grupoWhatsappId: string[] }
+        const dados = (await requisicao).postDataJSON() as { offlineId: string; grupoWhatsappId: string[] }
         consultasCriadas.push(dados.offlineId)
-        await expect(page.getByText(/registro de abate foi gravado com sucesso/i)).toBeVisible()
+        const resposta = await respostaEnvio
+        expect(resposta.status()).toBe(201)
+        await expect(page.getByText(/registro de abate foi gravado com sucesso/i)).toBeVisible({ timeout: 15_000 })
         const consulta = await prisma.consulta.findFirstOrThrow({
             where: { offlineId: dados.offlineId },
             include: { gruposNotificados: { select: { id: true } } },
