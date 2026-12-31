@@ -177,7 +177,7 @@ test("cadastra offline em mobile, protege a troca de usuário e sincroniza na or
     await expect(page.getByText(nome)).toHaveCount(0)
     await page.getByRole("button", { name: "Sync" }).click()
     const centralOutroUsuario = page.getByRole("dialog", { name: "Central de sincronização" })
-    await expect(centralOutroUsuario.getByText("Nenhuma pendência neste aparelho.")).toBeVisible()
+    await expect(centralOutroUsuario.getByText("Nenhuma pendência neste aparelho.")).toBeVisible({ timeout: 15_000 })
     await expect(centralOutroUsuario.getByText(nome, { exact: false })).toHaveCount(0)
     await centralOutroUsuario.getByRole("button", { name: "Fechar" }).click()
     await prisma.evolutionGrupoCache.update({

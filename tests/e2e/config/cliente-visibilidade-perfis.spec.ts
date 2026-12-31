@@ -107,13 +107,14 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
     clienteId = clienteCriadoId
 
     await expect(page.getByText("Carregando grupos...")).toBeHidden()
-    const seletorGrupo = page.locator("select").last()
-    await expect(seletorGrupo.locator("option").filter({ hasText: nomeGrupo })).toHaveCount(1)
+    await page.getByText("+ Vincular grupo do WhatsApp", { exact: true }).click()
+    const opcaoGrupo = page.getByRole("button", { name: nomeGrupo, exact: true })
+    await expect(opcaoGrupo).toBeVisible()
     const respostaGrupo = page.waitForResponse((response) =>
         new URL(response.url()).pathname === `/api/clientes/${clienteCriadoId}/grupos` &&
         response.request().method() === "POST",
     )
-    await seletorGrupo.selectOption({ label: nomeGrupo })
+    await opcaoGrupo.click()
     const grupoCriadoResponse = await respostaGrupo
     expect(grupoCriadoResponse.status()).toBe(201)
     grupoVinculoId = (await grupoCriadoResponse.json() as { id: string }).id
@@ -220,7 +221,7 @@ test("compartilha cliente e vínculos entre administradores, e exibe na consulta
         await consultorPage.setViewportSize({ width: 375, height: 667 })
         const nomeGrupoSelecionado = consultorPage.getByText(nomeGrupo, { exact: true })
         await expect(nomeGrupoSelecionado).toBeVisible()
-        await expect(nomeGrupoSelecionado.locator("..").getByText(`Produtores: ${nomeCliente}`, { exact: true })).toBeVisible()
+        await expect(nomeGrupoSelecionado.locator("..").getByText(/^Produtores:/)).toHaveCount(0)
 
         for (const recurso of ["fazendas", "consultas"]) {
             const resposta = await consultorContext.request.get(
